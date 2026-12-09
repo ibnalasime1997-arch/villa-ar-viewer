@@ -113,6 +113,8 @@ body.ar-mode .panel{top:auto;bottom:calc(150px + var(--safe-b));max-height:45%}
 
 /* phones: panel becomes a bottom sheet */
 @media (max-width:700px){
+  .tourbtn span{display:none}
+  .tourbtn{padding-inline:12px}
   .brand{max-width:50vw}
   .top-actions .chip{min-height:40px;padding:0 12px;font-size:13px}
   .dock{width:calc(100% - 20px);justify-content:space-between}
@@ -129,3 +131,11 @@ body.ar-mode .panel{top:auto;bottom:calc(150px + var(--safe-b));max-height:45%}
   .pad{bottom:calc(250px + var(--safe-b));grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.tourbtn{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff}
+.tourbtn[hidden]{display:none}
+.modal .card.wide{max-width:880px}
+.modal video.tourvid{width:100%;max-height:70vh;border-radius:12px;background:#000}
+.tourui{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(110px + var(--safe-b));display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.9);backdrop-filter:blur(6px);padding:8px 12px;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.15);pointer-events:auto;width:min(560px,92vw)}
+.tourui[hidden]{display:none}
+.tourui input{flex:1}

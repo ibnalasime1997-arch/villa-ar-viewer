@@ -15,6 +15,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { t, getLang, setLang, applyLang } from './i18n.js';
 import { buildVillaFromSpec } from './villa-building.js';
 import { Walk } from './walk.js';
+import { Tour } from './tour.js';
 import { ARSession, arSupported, scaleLabel } from './ar.js';
 import { classifyLayer, LAYER_ORDER, LAYER_COLORS } from './layers.js';
 import { openQuickLook, isIOS, quickLookSupported } from './quicklook.js';
@@ -120,10 +121,11 @@ window.app = { THREE, scene, camera, renderer, placement, content, S, controls }
 // ---------- helpers ----------
 const toastEl = $('#toast'); let toastT;
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); }
-function modal(nodes) {
+function modal(nodes, cls = '') {
   const body = $('#modalBody'); body.replaceChildren(...nodes); $('#modal').hidden = false;
+  $('#modal .card').classList.toggle('wide', cls === 'wide');
 }
-$('#modalClose').onclick = () => { $('#modal').hidden = true; };
+$('#modalClose').onclick = () => { $('#modal').hidden = true; $('#modalBody video')?.pause(); };
 const p = (txt, cls) => { const e = document.createElement('p'); e.textContent = txt; if (cls) e.className = cls; return e; };
 function setLoading(v, frac = 0) { $('#loading').classList.toggle('done', !v); $('#loadBar').style.width = `${Math.round(frac * 100)}%`; }
 
@@ -368,6 +370,31 @@ function defaultWalkStart() {
   return { feet: new THREE.Vector3(0, 0, S.size.z / 2 + 3), look: new THREE.Vector3(0, 1.6, 0) };
 }
 
+// ---------- guided tour (eye level, 1.5 m) ----------
+const tour = new Tour(camera, colliders);
+function tourUI() {
+  const on = S.mode === 'tour';
+  $('#tourUI').hidden = !on;
+  $('#tourPlay').textContent = tour.playing ? '❚❚' : '▶';
+}
+function startTour() {
+  if (!tour.ready) return;
+  $('#modal').hidden = true;
+  setMode('tour');
+}
+$('#tourPlay').onclick = () => { if (tour.t >= tour.duration) tour.reset(); tour.playing = !tour.playing; tourUI(); };
+$('#tourStop').onclick = () => setMode('orbit');
+$('#tourSeek').oninput = (e) => { tour.yaw = null; tour.pose(+e.target.value / 1000 * tour.duration, 1); };
+tour.onEnd = tourUI;
+$('#btnTour').onclick = () => {
+  const v = document.createElement('video');
+  v.src = 'media/tour.mp4'; v.controls = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+  v.setAttribute('playsinline', ''); v.className = 'tourvid';
+  const live = document.createElement('button'); live.className = 'chip'; live.textContent = t('tourLive'); live.onclick = startTour;
+  v.onerror = () => { v.replaceWith(p(t('tourNoVideo'))); };
+  modal([p(t('tourTitle')), v, live], 'wide');
+};
+
 // ---------- modes ----------
 let ar = null;
 async function setMode(mode, opts = {}) {
@@ -375,7 +402,15 @@ async function setMode(mode, opts = {}) {
   S.mode = mode;
   document.querySelectorAll('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   $('#walkUI').hidden = mode !== 'walk';
-  if (mode === 'walk') {
+  if (mode !== 'tour') { tour.playing = false; }
+  tourUI();
+  if (mode === 'tour') {
+    walk.stop(); controls.enabled = false;
+    camera.fov = 66; camera.near = 0.05; camera.far = Math.max(500, S.radius * 20); camera.updateProjectionMatrix();
+    setInteriorLights(true);
+    tour.reset(); tour.pose(0); tour.playing = true; tourUI();
+  } else if (mode === 'walk') {
+    camera.fov = 50;
     document.activeElement?.blur?.();
     controls.enabled = false;
     content.updateMatrixWorld(true);
@@ -384,7 +419,7 @@ async function setMode(mode, opts = {}) {
     walk.start(st.feet, st.look);
     setInteriorLights(true);
   } else {
-    walk.stop();
+    walk.stop(); camera.fov = 50; camera.updateProjectionMatrix();
     controls.enabled = true;
     frameOrbit();
   }
@@ -532,6 +567,12 @@ async function loadVilla() {
   root.userData.northDeg = 90;   // plan: north is -X in model space
   setModel(root, { name: getLang() === 'ar' ? 'فيلا سكنية (أرضي + 2)' : 'Residential villa (G+2)', isVilla: true });
   setLoading(false, 1);
+  try {
+    const td = await (await fetch('models/tour.json')).json();
+    content.updateMatrixWorld(true);
+    tour.load(td, toWorld);
+  } catch (e) { console.warn('tour', e); }
+  $('#btnTour').hidden = !tour.ready;
 }
 $('#btnSample').onclick = () => loadVilla().then(() => setMode('orbit'));
 
@@ -547,6 +588,7 @@ function loop(time, frame) {
   timer.update(time); const dt = timer.getDelta();
   if (ar && frame) ar.frame(frame);
   if (S.mode === 'walk') walk.update(dt);
+  else if (S.mode === 'tour') { tour.update(dt); $('#tourSeek').value = Math.round(tour.t / tour.duration * 1000); }
   else if (S.mode === 'orbit') controls.update();
   if (ar) { updateSun(); updateClip(); }
   if (hq && !renderer.xr.isPresenting) composer.render(dt); else renderer.render(scene, camera);
@@ -564,3 +606,12 @@ $('#timeOut').textContent = fmtHour(S.hour);
 loadVilla().catch((e) => { console.error(e); toast(String(e)); setLoading(false); });
 window.app.setMode = setMode; window.app.importFiles = importFiles; window.app.walk = walk; window.app.goViewpoint = goViewpoint;
 window.app.applyVisibility = applyVisibility; window.app.setInteriorLights = setInteriorLights; window.app.setHQ = (v) => { hq = v; }; window.app.updateClip = updateClip; window.app.sunDirection = sunDirection;
+
+// frame-exact rendering for recording the tour video (tools/record_tour.cjs)
+window.app.tour = tour;
+window.app.tourFrame = (t, dt) => {
+  if (S.mode !== 'tour') { setMode('tour'); tour.playing = false; }
+  tour.pose(t, dt);
+  if (hq) composer.render(dt); else renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/jpeg', 0.92);
+};

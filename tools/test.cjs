@@ -78,6 +78,22 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await pg.evaluate(() => { app.walk.keys.add('KeyW'); for (let i = 0; i < 400; i++) app.walk.update(0.033); app.walk.keys.clear(); });
   const w2 = await pg.evaluate(() => { const p = app.walk.feet.clone(); const l = app.S.model.worldToLocal(p.clone()); return { w: p.toArray(), l: l.toArray() }; });
   check('Walls stop the walker (collision)', w2.l[0] > 0 && w2.l[0] < 22 && w2.l[2] > 0 && w2.l[2] < 32.6, `local x=${w2.l[0].toFixed(2)} z=${w2.l[2].toFixed(2)}`);
+  // guided tour (eye level 1.5 m: ground -> first -> annex) + video icon
+  check('Video tour icon is shown', await pg.isVisible('#btnTour'));
+  await pg.click('#btnTour'); await pg.waitForTimeout(300);
+  check('Video tour icon opens the tour video', await pg.evaluate(() => /media\/tour\.mp4$/.test(document.querySelector('#modalBody video')?.src || '')));
+  await pg.click('#modalBody button'); await pg.waitForTimeout(300);
+  const tr = await pg.evaluate(() => {
+    const T = app.tour, eyeAt = (t) => { T.pose(t, 1 / 8); return app.S.model.worldToLocal(app.camera.position.clone()).y; };
+    T.playing = false;
+    const ys = []; for (let t = 0; t <= T.duration; t += T.duration / 400) ys.push(eyeAt(t));
+    return { mode: app.S.mode, start: ys[0], end: ys[ys.length - 1], lv1: ys.some((y) => Math.abs(y - 5.79) < 0.02), dur: T.duration };
+  });
+  check('Tour plays in 3D from the entrance at eye height 1.5 m', tr.mode === 'tour' && Math.abs(tr.start - 1.95) < 0.02, `eye ${tr.start.toFixed(2)}`);
+  check('Tour climbs to the first floor and ends in the annex', tr.lv1 && Math.abs(tr.end - 9.63) < 0.02, `end eye ${tr.end.toFixed(2)}, ${tr.dur.toFixed(0)} s`);
+  await pg.click('#tourStop'); await pg.waitForTimeout(300);
+  check('Closing the tour returns to 3D view', await pg.evaluate(() => app.S.mode === 'orbit'));
+  await pg.evaluate(() => app.goViewpoint(app.S.viewpoints.find((v) => v.id === 'hall'))); await pg.waitForTimeout(300);
   await pg.screenshot({ path: `${OUT}/07-walk-wall.png` });
   // first floor viewpoint: gravity keeps you on the slab at +4.29
   await pg.evaluate(() => app.goViewpoint(app.S.viewpoints.find((v) => v.id === 'first')));
@@ -150,10 +166,12 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
 
   await pg.close();
   // 13 phone layout (iPhone size) in Arabic
-  const ph = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ar-SA', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
+  const ph = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-US', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
   const pp = await ph.newPage();
   await pp.goto('http://localhost:8080/'); await pp.waitForFunction(() => window.app?.S?.model, null, { timeout: 180000 }); await pp.waitForTimeout(1500);
   await pp.screenshot({ path: `${OUT}/13-phone.png` });
+  const tabs = await pp.evaluate(() => [...document.querySelectorAll('.tabs button, .dock button')].map((b) => b.textContent.trim()));
+  check('Phone set to English still opens in Arabic (tabs)', tabs.every((x) => /[\u0600-\u06FF]/.test(x)), tabs.join(' | '));
   await pp.click('#panelGrip'); await pp.waitForTimeout(400);
   await pp.screenshot({ path: `${OUT}/14-phone-panel.png` });
   await pp.click('#panelGrip');

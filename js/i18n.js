@@ -39,6 +39,7 @@ export const STR = {
     vp_first: 'الدور الأول',
     vp_roof: 'السطح والتراس',
     vp_outside: 'خارج المبنى',
+    tour: 'جولة فيديو', tourTitle: 'جولة داخلية بارتفاع عين الإنسان (1.5 م): الأرضي من المدخل الرئيسي، ثم الدور الأول، ثم الملحق.', tourLive: 'شغّلها مباشرة ثلاثي الأبعاد', tourNoVideo: 'الفيديو غير متاح، شغّل الجولة مباشرة.',
     walkHint: 'اسحب الشاشة للالتفات • ▲▼ للمشي • ↺↻ للدوران • ◀▶ خطوة جانبية',
     arFindFloor: 'وجّه الكاميرا نحو الأرض وحرّكها ببطء…',
     arTapPlace: 'اضغط "ضع المبنى" عند ظهور الدائرة',
@@ -118,6 +119,7 @@ export const STR = {
     vp_first: 'First floor',
     vp_roof: 'Roof terrace',
     vp_outside: 'Outside',
+    tour: 'Video tour', tourTitle: 'Eye-level walkthrough (1.5 m): ground floor from the main entrance, then the first floor, then the roof annex.', tourLive: 'Play it live in 3D', tourNoVideo: 'Video not available, play the live tour instead.',
     walkHint: 'Drag to look • ▲▼ walk • ↺↻ turn • ◀▶ side step • WASD on desktop',
     arFindFloor: 'Point the camera at the floor and move it slowly…',
     arTapPlace: 'Tap "Place building" when the ring appears',
@@ -161,13 +163,13 @@ export const STR = {
 };
 
 let lang = 'ar';
-try { lang = localStorage.getItem('arv.lang') || (navigator.language?.startsWith('en') ? 'en' : 'ar'); } catch { /* storage unavailable */ }
+try { lang = localStorage.getItem('arv.lang2') || (new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ar'); } catch { /* storage unavailable */ }
 if (!STR[lang]) lang = 'ar';
 
 export const getLang = () => lang;
 export function setLang(l) {
   lang = l;
-  try { localStorage.setItem('arv.lang', l); } catch { /* ignore */ }
+  try { localStorage.setItem('arv.lang2', l); } catch { /* ignore */ }
   applyLang();
 }
 export const t = (k) => STR[lang][k] ?? STR.en[k] ?? k;

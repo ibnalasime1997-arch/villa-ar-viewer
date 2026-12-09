@@ -28,6 +28,7 @@
       <span id="modelName" class="sub"></span>
     </div>
     <div class="top-actions">
+      <button id="btnTour" class="chip tourbtn" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2.5" y="5" width="13" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 10.2 21.5 7v10l-6-3.2z" fill="currentColor"/></svg><span data-i18n="tour">جولة فيديو</span></button>
       <button id="btnLang" class="chip" data-i18n="lang">English</button>
       <label class="chip primary-outline" for="fileInput"><span data-i18n="import">استيراد نموذج</span></label>
       <input id="fileInput" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.usdz,.usda,.usdc,.usd" hidden>
@@ -99,6 +100,12 @@
       <button class="pb sr" data-dir="sr" aria-label="step right">▶</button>
     </div>
     <p class="hint" data-i18n="walkHint"></p>
+  </div>
+
+  <div id="tourUI" class="tourui" hidden>
+    <button id="tourPlay" class="chip dark">❚❚</button>
+    <input id="tourSeek" type="range" min="0" max="1000" value="0" aria-label="progress">
+    <button id="tourStop" class="chip" data-i18n="close">إغلاق</button>
   </div>
 
   <!-- AR overlay -->
