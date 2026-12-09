@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>عارض الفيلا AR</title>
+<meta name="claude:search" content="Interactive 3D and augmented-reality viewer for a residential villa built from its floor plans. Orbit the building, walk inside, toggle architectural layers, cut horizontal sections, change the sun, and place it on site at real scale with the phone camera. Arabic and English interface, imports GLB, GLTF and USDZ models.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23ffe600%22/%3E%3Cpath d=%22M16 6 6 12v10l10 6 10-6V12z%22 fill=%22none%22 stroke=%22%23141414%22 stroke-width=%222.4%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="ui">
+  <header class="top">
+    <div class="brand">
+      <strong data-i18n="appName">عارض المشاريع المعمارية</strong>
+      <span id="modelName" class="sub"></span>
+    </div>
+    <div class="top-actions">
+      <button id="btnLang" class="chip" data-i18n="lang">English</button>
+      <label class="chip primary-outline" for="fileInput"><span data-i18n="import">استيراد نموذج</span></label>
+      <input id="fileInput" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.usdz,.usda,.usdc,.usd" hidden>
+    </div>
+  </header>
+
+  <!-- control panel -->
+  <aside id="panel" class="panel" aria-label="controls">
+    <button id="panelGrip" class="grip" aria-label="toggle"><span></span></button>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="layers" class="on" data-i18n="tabLayers">الطبقات</button>
+      <button role="tab" data-tab="light" data-i18n="tabLight">الإضاءة</button>
+      <button role="tab" data-tab="section" data-i18n="tabSection">قطع</button>
+      <button role="tab" data-tab="model" data-i18n="tabModel">النموذج</button>
+    </nav>
+    <section class="tab on" id="tab-layers">
+      <div class="row gap">
+        <button class="mini" id="layersAll" data-i18n="allOn">إظهار الكل</button>
+        <button class="mini" id="layersNone" data-i18n="allOff">إخفاء الكل</button>
+      </div>
+      <ul id="layerList" class="toggles"></ul>
+      <div id="levelBox">
+        <h4 data-i18n="levels">الأدوار</h4>
+        <div id="levelChips" class="row wrap gap"></div>
+      </div>
+    </section>
+    <section class="tab" id="tab-light">
+      <label class="field"><span data-i18n="timeOfDay">وقت اليوم</span><output id="timeOut">15:00</output>
+        <input id="timeRange" type="range" min="6" max="18.5" step="0.25" value="15"></label>
+      <label class="field"><span data-i18n="northRot">اتجاه الشمال</span><output id="northOut">0°</output>
+        <input id="northRange" type="range" min="0" max="359" step="1" value="0"></label>
+      <label class="field"><span data-i18n="exposure">شدة الإضاءة</span><output id="expOut">1.0</output>
+        <input id="expRange" type="range" min="0.4" max="2" step="0.05" value="1"></label>
+      <label class="switch"><input id="shadowToggle" type="checkbox" checked><span data-i18n="shadows">الظلال</span></label>
+    </section>
+    <section class="tab" id="tab-section">
+      <label class="field"><span data-i18n="sectionHeight">ارتفاع القطع الأفقي</span><output id="cutOut">—</output>
+        <input id="cutRange" type="range" min="0" max="1" step="0.005" value="1"></label>
+      <div id="cutChips" class="row wrap gap"></div>
+    </section>
+    <section class="tab" id="tab-model">
+      <dl class="facts">
+        <dt data-i18n="dims">الأبعاد</dt><dd id="dimsOut">—</dd>
+        <dt>&nbsp;</dt><dd id="statsOut">—</dd>
+      </dl>
+      <label class="field"><span data-i18n="units">وحدة الملف</span>
+        <select id="unitSel">
+          <option value="auto" data-i18n="unitAuto">تلقائي</option>
+          <option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+          <option value="0.0254">inch</option><option value="0.3048">ft</option>
+        </select></label>
+      <p id="sourceNote" class="note"></p>
+      <p class="note" data-i18n="importHelp"></p>
+      <button class="mini" id="btnSample" data-i18n="resetSample">إرجاع النموذج التجريبي</button>
+    </section>
+  </aside>
+
+  <!-- viewpoints / walk -->
+  <div id="vpBar" class="vpbar"></div>
+  <div id="walkUI" hidden>
+    <div id="joy" class="joy"><div class="knob"></div></div>
+    <p class="hint" data-i18n="walkHint"></p>
+  </div>
+
+  <!-- AR overlay -->
+  <div id="arUI" hidden>
+    <p id="arStatus" class="ar-status"></p>
+    <div class="ar-scale row wrap gap" id="arScale"></div>
+    <div class="ar-actions">
+      <button id="arPlace" class="big primary" data-i18n="arPlace">ضع المبنى</button>
+      <button id="arReposition" class="chip" data-i18n="arReposition" hidden>إعادة التموضع</button>
+      <button id="arInside" class="chip" data-i18n="arInside" hidden>ضعني داخل المبنى</button>
+      <button id="arLayers" class="chip" data-i18n="tabLayers">الطبقات</button>
+      <button id="arExit" class="chip dark" data-i18n="arExit">خروج</button>
+    </div>
+  </div>
+
+  <nav class="dock" id="dock">
+    <button data-mode="orbit" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 3 8v8l9 5 9-5V8z M3 8l9 5 9-5 M12 13v8" /></svg><span data-i18n="orbit">عرض ثلاثي الأبعاد</span></button>
+    <button data-mode="walk"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="M10 21l2-6 3 3v3 M8 12l3-4 3 1 2 3 M11 8l1 7"/></svg><span data-i18n="walk">تجول داخلي</span></button>
+    <button data-mode="ar" class="ar"><svg viewBox="0 0 24 24"><path d="M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 7l5 3v5l-5 3-5-3v-5z"/></svg><span data-i18n="ar">عرض في الموقع AR</span></button>
+  </nav>
+
+  <div id="modal" class="modal" hidden>
+    <div class="card">
+      <div id="modalBody"></div>
+      <button id="modalClose" class="chip dark" data-i18n="close">إغلاق</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="loading" class="loading"><div class="bar"><i id="loadBar"></i></div><p data-i18n="loading">جارٍ تحميل النموذج…</p></div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
