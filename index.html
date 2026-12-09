@@ -14,7 +14,9 @@
 { "imports": {
   "three": "./vendor/three/three.module.js",
   "three/addons/": "./vendor/three/addons/",
-  "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js"
+  "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js",
+  "three/examples/jsm/": "./vendor/three/addons/",
+  "three-gpu-pathtracer": "./vendor/three-gpu-pathtracer.module.js"
 } }
 </script>
 </head>
@@ -28,6 +30,7 @@
       <span id="modelName" class="sub"></span>
     </div>
     <div class="top-actions">
+      <button id="btnRender" class="chip renderbtn" title="Render"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v6M21 12h-6M12 21v-6M3 12h6" stroke="currentColor" stroke-width="2"/></svg><span data-i18n="render">ريندر</span></button>
       <button id="btnTour" class="chip tourbtn" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2.5" y="5" width="13" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 10.2 21.5 7v10l-6-3.2z" fill="currentColor"/></svg><span data-i18n="tour">جولة فيديو</span></button>
       <button id="btnLang" class="chip" data-i18n="lang">English</button>
       <label class="chip primary-outline" for="fileInput"><span data-i18n="import">استيراد نموذج</span></label>
@@ -40,6 +43,7 @@
     <button id="panelGrip" class="grip" aria-label="toggle"><span></span></button>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="layers" class="on" data-i18n="tabLayers">الطبقات</button>
+      <button role="tab" data-tab="rooms" data-i18n="tabRooms">الغرف</button>
       <button role="tab" data-tab="light" data-i18n="tabLight">الإضاءة</button>
       <button role="tab" data-tab="section" data-i18n="tabSection">قطع</button>
       <button role="tab" data-tab="model" data-i18n="tabModel">النموذج</button>
@@ -70,6 +74,10 @@
       <label class="field"><span data-i18n="sectionHeight">ارتفاع القطع الأفقي</span><output id="cutOut">—</output>
         <input id="cutRange" type="range" min="0" max="1" step="0.005" value="1"></label>
       <div id="cutChips" class="row wrap gap"></div>
+    </section>
+    <section class="tab" id="tab-rooms">
+      <p class="note" data-i18n="roomsHelp"></p>
+      <div id="roomList" class="roomlist"></div>
     </section>
     <section class="tab" id="tab-model">
       <dl class="facts">
@@ -106,6 +114,12 @@
     <button id="tourPlay" class="chip dark">❚❚</button>
     <input id="tourSeek" type="range" min="0" max="1000" value="0" aria-label="progress">
     <button id="tourStop" class="chip" data-i18n="close">إغلاق</button>
+  </div>
+
+  <div id="renderUI" class="renderui" hidden>
+    <div class="row gap"><strong data-i18n="renderTitle">ريندر واقعي</strong><span id="renderProg" class="sub"></span></div>
+    <div class="bar"><i id="renderBar"></i></div>
+    <div class="row gap"><button id="renderSave" class="chip dark" data-i18n="renderSave">حفظ الصورة</button><button id="renderClose" class="chip" data-i18n="close">إغلاق</button></div>
   </div>
 
   <!-- AR overlay -->

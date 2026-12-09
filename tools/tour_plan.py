@@ -28,6 +28,13 @@ def grid(L):
         if p['layer'] in ('walls_ext', 'walls_int', 'windows', 'doors', 'furniture', 'stairs') \
                 and p['y1'] > base + 0.12 and p['y0'] < base + 1.9:
             obs.append(p['outer'])
+    for it in spec.get('items', []):
+        if it['level'] != L or it['t'] in ('rug', 'curtain', 'pendant', 'hood', 'kupper', 'towel', 'elevator'): continue
+        w, d = it.get('w', 0.5), it.get('d', 0.5)
+        if it['t'] == 'dining': w, d = w + 1.0, d + 1.0          # chairs around the table
+        ex, ez = (d, w) if it.get('fx', 0) else (w, d)
+        x, z = it['x'], it['z']
+        obs.append([[x - ex / 2, z - ez / 2], [x + ex / 2, z - ez / 2], [x + ex / 2, z + ez / 2], [x - ex / 2, z + ez / 2]])
     occ = raster(obs) | ~floor
     dist = ndimage.distance_transform_edt(~occ) * R
     return occ, dist
@@ -83,7 +90,14 @@ def route(L, *wps):
     return [[x, LV[L], z] for x, z in simplify(out)]
 
 # ---------------- the tour ----------------
-rooms = json.load(open('tools/rooms.json'))
+# rooms named on the plans (from the spec); wet rooms, stores and the lift are skipped
+SHOW = ('majlis', 'dining', 'mashab', 'hall', 'bed', 'kitchen', 'master', 'dressing', 'coffee', 'driver', 'maid')
+rooms = []
+for r in spec.get('rooms', []):
+    if r['kind'] not in SHOW: continue
+    x0, z0, x1, z1 = r['box']
+    if any(q['level'] == r['level'] and abs(q['x'] - (x0 + x1) / 2) < 0.8 and abs(q['z'] - (z0 + z1) / 2) < 0.8 for q in rooms): continue
+    rooms.append({'level': r['level'], 'kind': r['kind'], 'x': (x0 + x1) / 2, 'z': (z0 + z1) / 2})
 main = {}
 for L in (0, 1, 2):
     lab, n = ndimage.label(grids[L][1] >= CLEAR)

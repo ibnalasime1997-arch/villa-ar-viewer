@@ -113,6 +113,8 @@ body.ar-mode .panel{top:auto;bottom:calc(150px + var(--safe-b));max-height:45%}
 
 /* phones: panel becomes a bottom sheet */
 @media (max-width:700px){
+  .renderbtn span{display:none}
+  .renderbtn{padding-inline:12px}
   .tourbtn span{display:none}
   .tourbtn{padding-inline:12px}
   .brand{max-width:50vw}
@@ -139,3 +141,12 @@ body.ar-mode .panel{top:auto;bottom:calc(150px + var(--safe-b));max-height:45%}
 .tourui{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(110px + var(--safe-b));display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.9);backdrop-filter:blur(6px);padding:8px 12px;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.15);pointer-events:auto;width:min(560px,92vw)}
 .tourui[hidden]{display:none}
 .tourui input{flex:1}
+
+.renderbtn{display:inline-flex;align-items:center;gap:6px;background:#fff200;color:#111;border-color:#e6da00}
+.renderui{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--safe-b));width:min(420px,92vw);background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-radius:18px;padding:12px 16px;display:grid;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.renderui[hidden]{display:none}
+.renderui .bar{height:6px;border-radius:3px;background:#e7e2d8;overflow:hidden}
+.renderui .bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+body.rendering #ui>*:not(#renderUI):not(.toast){visibility:hidden}
+.roomlist h4{margin:12px 0 6px;font-size:13px;color:var(--muted)}
+.roomlist .chip{font-size:13px;min-height:34px}

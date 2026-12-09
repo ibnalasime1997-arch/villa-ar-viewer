@@ -16,6 +16,7 @@ import { t, getLang, setLang, applyLang } from './i18n.js';
 import { buildVillaFromSpec } from './villa-building.js';
 import { Walk } from './walk.js';
 import { Tour } from './tour.js';
+import { PhotoRender } from './photo.js';
 import { ARSession, arSupported, scaleLabel } from './ar.js';
 import { classifyLayer, LAYER_ORDER, LAYER_COLORS } from './layers.js';
 import { openQuickLook, isIOS, quickLookSupported } from './quicklook.js';
@@ -198,6 +199,7 @@ function setModel(root, { name, isVilla = false, usdzUrl = null } = {}) {
   S.north = root.userData.northDeg ?? 0;
   $('#northRange').value = S.north; $('#northOut').textContent = `${S.north}°`;
   S.viewpoints = (root.userData.viewpoints || []).map((v) => ({ id: v.id, pos: new THREE.Vector3(...v.pos), look: new THREE.Vector3(...v.look) }));
+  setTimeout(buildRooms, 0);
   buildLayers();
   buildLevels();
   buildViewpoints();
@@ -361,6 +363,27 @@ function buildViewpoints() {
   if (S.mode === 'walk') { const o = document.createElement('button'); o.className = 'chip dark'; o.textContent = t('orbit'); o.onclick = () => setMode('orbit'); bar.append(o); }
 }
 function toWorld(v) { return S.model.localToWorld(v.clone()); }
+// rooms read from the plans: one tap walks you into the room (then Render from there)
+function buildRooms() {
+  const box = $('#roomList'); box.replaceChildren();
+  const rooms = S.model?.userData.rooms || [];
+  $('[data-tab="rooms"]').hidden = !rooms.length;
+  const names = { bath: t('rm_bath'), masterbath: t('rm_masterbath'), lift: t('rm_lift') };
+  for (const L of [0, 1, 2]) {
+    const rs = rooms.filter((r) => r.level === L); if (!rs.length) continue;
+    const h = document.createElement('h4'); h.textContent = t(`lvl${L}`); box.append(h);
+    const row = document.createElement('div'); row.className = 'row wrap gap';
+    let n = 0;
+    for (const r of rs) {
+      const b = document.createElement('button'); b.className = 'chip';
+      const nm = getLang() === 'ar' ? (r.ar || names[r.kind] || r.kind) : (t(`rmk_${r.kind}`) !== `rmk_${r.kind}` ? t(`rmk_${r.kind}`) : r.kind);
+      b.textContent = (r.kind === 'bath') ? `${nm} ${++n}` : nm;
+      b.onclick = () => { goViewpoint({ pos: new THREE.Vector3(...r.pos), look: new THREE.Vector3(...r.look) }); if (MOBILE) $('#panel').classList.remove('open'); };
+      row.append(b);
+    }
+    box.append(row);
+  }
+}
 function goViewpoint(v) {
   content.updateMatrixWorld(true);
   setMode('walk', { feet: toWorld(v.pos), look: toWorld(v.look) });
@@ -394,6 +417,35 @@ $('#btnTour').onclick = () => {
   v.onerror = () => { v.replaceWith(p(t('tourNoVideo'))); };
   modal([p(t('tourTitle')), v, live], 'wide');
 };
+
+// ---------- photoreal render (path tracing) of the current view ----------
+const photo = new PhotoRender(renderer, { mobile: MOBILE });
+async function startRender() {
+  if (renderer.xr.isPresenting || photo.active) return;
+  tour.playing = false; tourUI();
+  controls.enabled = false; walk.enabled = false;
+  document.body.classList.add('rendering');
+  $('#renderUI').hidden = false; $('#renderProg').textContent = t('renderPrep'); $('#renderBar').style.width = '0%';
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+  const lp = S.model ? S.model.worldToLocal(camera.position.clone()) : null;
+  photo.interior = !!lp && S.isVilla && lp.x > 0.3 && lp.x < 21.7 && lp.z > 0.3 && lp.z < 32.3 && lp.y < 11.6;
+  try { await photo.start(scene, camera, skyTex); }
+  catch (e) { console.error(e); toast(String(e.message || e), 5000); stopRender(); }
+}
+function stopRender() {
+  photo.stop();
+  document.body.classList.remove('rendering');
+  $('#renderUI').hidden = true;
+  if (S.mode === 'orbit') controls.enabled = true;
+  if (S.mode === 'walk') walk.enabled = true;
+}
+$('#btnRender').onclick = startRender;
+$('#renderClose').onclick = stopRender;
+$('#renderSave').onclick = () => {
+  photo.step();
+  const a = document.createElement('a'); a.href = photo.snapshot(); a.download = `villa-render-${Date.now()}.png`; a.click();
+};
+window.app.photo = photo; window.app.startRender = startRender; window.app.stopRender = stopRender;
 
 // ---------- modes ----------
 let ar = null;
@@ -579,7 +631,7 @@ $('#btnSample').onclick = () => loadVilla().then(() => setMode('orbit'));
 // ---------- language ----------
 $('#btnLang').onclick = () => {
   setLang(getLang() === 'ar' ? 'en' : 'ar');
-  if (S.model) { renderLayerList(); buildLevels(); buildViewpoints(); buildCutChips(); updateFacts(); updateClip(); renderARScale(); if (S.isVilla) $('#modelName').textContent = getLang() === 'ar' ? 'فيلا سكنية (أرضي + 2)' : 'Residential villa (G+2)'; }
+  if (S.model) { renderLayerList(); buildLevels(); buildViewpoints(); buildRooms(); buildCutChips(); updateFacts(); updateClip(); renderARScale(); if (S.isVilla) $('#modelName').textContent = getLang() === 'ar' ? 'فيلا سكنية (أرضي + 2)' : 'Residential villa (G+2)'; }
 };
 
 // ---------- loop ----------
@@ -587,6 +639,12 @@ const timer = new THREE.Timer();
 function loop(time, frame) {
   timer.update(time); const dt = timer.getDelta();
   if (ar && frame) ar.frame(frame);
+  if (photo.active) {
+    photo.step();
+    $('#renderProg').textContent = `${Math.round(photo.progress * 100)}% · ${photo.samples} ${t('renderSamples')}`;
+    $('#renderBar').style.width = `${photo.progress * 100}%`;
+    return;
+  }
   if (S.mode === 'walk') walk.update(dt);
   else if (S.mode === 'tour') { tour.update(dt); $('#tourSeek').value = Math.round(tour.t / tour.duration * 1000); }
   else if (S.mode === 'orbit') controls.update();

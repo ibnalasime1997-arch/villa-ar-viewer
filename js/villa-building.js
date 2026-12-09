@@ -3,6 +3,7 @@
 // layers. Units: metres, Y up, street (west) facade faces +Z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildItems, itemMaterials } from './furniture.js';
 // ---------- procedural PBR textures ----------
 // Each material gets an albedo canvas plus a height canvas; a normal map is
 // derived from the height (Sobel), so joints, pits and grooves catch the light.
@@ -89,6 +90,25 @@ function marble(size, tiles) {
   return { A, Hc };
 }
 // large-format polished porcelain 120 x 60 cm, warm ivory with soft calacatta-like veins
+function carrara(size) {   // white marble with soft grey veins (stairs, worktops)
+  const A = canvas(size), Hc = canvas(size), a = A.getContext('2d'), hh = Hc.getContext('2d');
+  a.fillStyle = hsl(40, 8, 95); a.fillRect(0, 0, size, size); hh.fillStyle = '#909090'; hh.fillRect(0, 0, size, size);
+  for (let v = 0; v < 26; v++) {
+    a.strokeStyle = hsl(210, 4, 55 + rnd() * 25, 0.12 + rnd() * 0.3); a.lineWidth = 0.5 + rnd() * 2.2; a.filter = `blur(${(0.4 + rnd() * 1.4).toFixed(1)}px)`;
+    a.beginPath(); let x = rnd() * size, y = -10; a.moveTo(x, y);
+    while (y < size + 10) { x += (rnd() - 0.5) * size * 0.08; y += size / 18; a.lineTo(x, y); } a.stroke();
+  }
+  a.filter = 'none';
+  return { A, Hc };
+}
+function rugTex(size) {
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = hsl(34, 18, 78); g.fillRect(0, 0, size, size);
+  g.strokeStyle = hsl(30, 14, 52); g.lineWidth = size * 0.02; g.strokeRect(size * 0.06, size * 0.06, size * 0.88, size * 0.88);
+  g.lineWidth = size * 0.006; g.strokeRect(size * 0.1, size * 0.1, size * 0.8, size * 0.8);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = hsl(30, 10, 60 + rnd() * 30, 0.08); g.fillRect(rnd() * size, rnd() * size, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 function porcelain(size) {
   const A = canvas(size), Hc = canvas(size), a = A.getContext('2d'), hh = Hc.getContext('2d');
   const cols = 2, rows = 4, tw = size / cols, th = size / rows;   // tile covers 2.4 m -> 1.2 x 0.6 slabs
@@ -158,8 +178,8 @@ export function makeMaterials() {
   const mats = {
     stone_ext: pbr('Travertine_Cladding_Cream', trav, 2.4, { roughness: 0.72 }, 3),
     plaster_ext: M({ name: 'Plaster_Exterior_Cream', color: 0xeadfca, roughness: 0.9, normalMap: plasterN }),
-    plaster_int: M({ name: 'Paint_Interior_Warm_Greige', color: 0xe8dfd1, roughness: 0.82, normalMap: plasterN }),
-    stone: pbr('Stone_Stair_Marble', stair, 1.2, { roughness: 0.35 }, 2),
+    plaster_int: M({ name: 'Paint_Interior_Off_White', color: 0xf4f0e8, roughness: 0.85, normalMap: plasterN }),
+    stone: pbr('Marble_Stair_White_Carrara', carrara(1024), 1.4, { roughness: 0.12, envMapIntensity: 1.1 }, 0.6),
     concrete: M({ name: 'Concrete', color: 0xb9b5ad, roughness: 0.85, normalMap: plasterN }),
     tiles: pbr('Porcelain_Polished_120x60', porcelain(1024), 2.4, { roughness: 0.07, metalness: 0, envMapIntensity: 1.2 }, 1.2),
     wood: M({ name: 'Wood_Oak_Parquet', map: woodF, roughnessMap: woodR, bumpMap: woodB, bumpScale: 0.6, roughness: 0.9 }),
@@ -185,6 +205,14 @@ export function makeMaterials() {
     gypsum: M({ name: 'Gypsum_Ceiling_White', color: 0xf7f5f1, roughness: 0.95 }),
     cove: M({ name: 'Cove_LED_Warm', color: 0xffe7c2, emissive: 0xffcf8a, emissiveIntensity: 3.0, roughness: 0.6 }),
   };
+  const P = (o) => new THREE.MeshPhysicalMaterial(o);
+  const wt = porcelain(1024);
+  Object.assign(mats, itemMaterials(M, P, {
+    woodMap: woodF,
+    quartz: pbr('Quartz_Worktop_White', carrara(1024), 1.6, { roughness: 0.1 }, 0.4),
+    wallTiles: pbr('Porcelain_Wall_Tiles_Light', wt, 1.2, { roughness: 0.15, color: 0xf2efe9 }, 0.8),
+    rugMap: rugTex(512),
+  }));
   for (const m of Object.values(mats)) {
     for (const k of ['map', 'normalMap', 'roughnessMap', 'bumpMap']) {
       const t = m[k]; if (!t || !t.userData.meters) continue;
@@ -248,19 +276,23 @@ export function buildVillaFromSpec(spec) {
     push('site', -1, 'lamp', l);
   }
   for (const [x, z] of spec.trees) for (const [m, g] of palm(x, z, 4.5 + Math.random() * 2)) push('site', -1, m, g);
+  // interior items keep their own (smooth) normals: separate merge groups
+  buildItems(spec.items || [], (layer, level, mat, geo) => push(layer, level, `${mat}~`, geo));
 
   const root = new THREE.Group();
   root.name = 'Villa_G+2';
   const layerGroups = {};
   for (const [k, geos] of groups) {
-    const [layer, level, matKey] = k.split('|');
+    const [layer, level, key] = k.split('|');
+    const smooth = key.endsWith('~'), matKey = smooth ? key.slice(0, -1) : key;
     geos.forEach((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); });
     const merged = mergeGeometries(geos, false);
-    merged.computeVertexNormals();
+    if (!smooth) merged.computeVertexNormals();
+    if (!mats[matKey]) { console.warn('missing material', matKey); continue; }
     const mesh = new THREE.Mesh(merged, mats[matKey]);
     mesh.name = `${layer}_L${level}_${mats[matKey].name}`;
     mesh.userData = { layer, level: +level };
-    mesh.castShadow = !['glass', 'water', 'lamp', 'cove'].includes(matKey);
+    mesh.castShadow = !['glass', 'water', 'lamp', 'cove', 'led', 'shower_glass', 'curtain', 'rug', 'fire'].includes(matKey);
     mesh.receiveShadow = true;
     if (!layerGroups[layer]) { const g = new THREE.Group(); g.name = layer; g.userData = { layer }; layerGroups[layer] = g; root.add(g); }
     layerGroups[layer].add(mesh);
@@ -273,6 +305,7 @@ export function buildVillaFromSpec(spec) {
   lg.visible = false;
   root.add(lg);
   root.userData.viewpoints = spec.viewpoints;
+  root.userData.rooms = spec.rooms || [];
   root.userData.levels = spec.levels;
   root.userData.source = 'floor-plans-pdf';
   return root;

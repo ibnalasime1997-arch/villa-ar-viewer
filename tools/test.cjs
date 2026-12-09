@@ -93,6 +93,20 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   check('Tour climbs to the first floor and ends in the annex', tr.lv1 && Math.abs(tr.end - 9.63) < 0.02, `end eye ${tr.end.toFixed(2)}, ${tr.dur.toFixed(0)} s`);
   await pg.click('#tourStop'); await pg.waitForTimeout(300);
   check('Closing the tour returns to 3D view', await pg.evaluate(() => app.S.mode === 'orbit'));
+  // furnishing from the plans + photoreal render button
+  const fur = await pg.evaluate(async () => { const sp = await (await fetch('models/villa-spec.json')).json(); const c = {}; for (const it of sp.items) c[it.t] = (c[it.t] || 0) + 1; return { n: sp.items.length, c, rooms: sp.rooms.length }; });
+  check('Rooms furnished from the plans (kitchen, bathrooms, beds, sofas)', fur.n > 150 && fur.c.kbase >= 3 && fur.c.toilet >= 10 && fur.c.vanity >= 10 && fur.c.bed >= 8 && fur.c.sofa >= 6, `${fur.n} items, ${fur.rooms} rooms`);
+  check('Render button is shown', await pg.isVisible('#btnRender'));
+  await pg.evaluate(() => app.goViewpoint(app.S.viewpoints.find((v) => v.id === 'hall'))); await pg.waitForTimeout(300);
+  await pg.click('#btnRender');
+  const rs = await pg.evaluate(async () => {
+    const t0 = performance.now();
+    while (!(app.photo.active && app.photo.samples >= 1) && performance.now() - t0 < 120000) await new Promise((r) => setTimeout(r, 200));
+    return { active: app.photo.active, samples: app.photo.samples, ui: !document.querySelector('#renderUI').hidden, interior: app.photo.interior };
+  });
+  check('Render accumulates path-traced samples of the current view', rs.active && rs.samples >= 1 && rs.ui && rs.interior, JSON.stringify(rs));
+  await pg.evaluate(() => document.querySelector('#renderClose').click()); await pg.waitForTimeout(300);   // (the page is busy path tracing in software GL)
+  check('Closing the render restores the live view', await pg.evaluate(() => !app.photo.active && document.querySelector('#renderUI').hidden && app.scene.environment !== null));
   await pg.evaluate(() => app.goViewpoint(app.S.viewpoints.find((v) => v.id === 'hall'))); await pg.waitForTimeout(300);
   await pg.screenshot({ path: `${OUT}/07-walk-wall.png` });
   // first floor viewpoint: gravity keeps you on the slab at +4.29
