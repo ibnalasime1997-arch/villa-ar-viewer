@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   await pg.goto('http://localhost:8080/', { waitUntil: 'load' });
   await pg.waitForFunction(() => window.app?.S?.model, null, { timeout: 60000 });
-  await pg.waitForTimeout(2500);
+  await pg.waitForTimeout(6000);
   await pg.screenshot({ path: '/tmp/shot-orbit.png' });
   console.log(await pg.evaluate(() => ({ size: app.S.size.toArray().map(v => +v.toFixed(2)), tris: app.S.tris, layers: [...app.S.layers.keys()] })));
   console.log(errs.slice(0, 20).join('\n'));

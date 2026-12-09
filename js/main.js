@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
@@ -31,8 +36,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.8;
 renderer.localClippingEnabled = false;
 stage.appendChild(renderer.domElement);
 
@@ -44,6 +49,16 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environment = envTex;
 scene.environmentIntensity = 0.55;
+const MOBILE = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// real sky + image-based lighting (HDRI from Poly Haven, CC0)
+let skyTex = null;
+new HDRLoader().load(`${window.ASSET_BASE || ''}textures/sky_quarry_1k.hdr`, (t) => {
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  skyTex = t;
+  const env = pmrem.fromEquirectangular(t).texture;
+  scene.environment = env; scene.environmentIntensity = 0.9;
+  if (!ar) { scene.background = t; scene.backgroundIntensity = 1; scene.fog = null; }
+}, undefined, (e) => console.warn('sky', e));
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 2000);
 camera.position.set(30, 25, 40);
@@ -52,7 +67,7 @@ const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x8a7f70, 0.35);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(MOBILE ? 2048 : 4096, MOBILE ? 2048 : 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 3;
@@ -63,9 +78,17 @@ const content = new THREE.Group(); content.name = 'content';
 placement.add(content);
 scene.add(placement);
 
-const groundMat3D = new THREE.MeshStandardMaterial({ color: 0xcfcbc2, roughness: 1 });
+const groundMat3D = new THREE.MeshStandardMaterial({ color: 0xcdbd9c, roughness: 1 });
 const groundMatAR = new THREE.ShadowMaterial({ opacity: 0.35 });
+// ground fades out at its edge so it blends into the sky image
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  groundMat3D.alphaMap = new THREE.CanvasTexture(c); groundMat3D.transparent = true; groundMat3D.depthWrite = false;
+}
 const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), groundMat3D);
+ground.renderOrder = -1;
 ground.receiveShadow = true; ground.name = 'ground';
 ground.position.y = -0.03;
 placement.add(ground);
@@ -76,6 +99,16 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 1;
 
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
+
+// ambient occlusion (GTAO) for contact shadows in corners; on by default on desktop
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.blendIntensity = 0.9;
+gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1, samples: 16, distanceFallOff: 1 });
+composer.addPass(gtao);
+composer.addPass(new OutputPass());
+let hq = !MOBILE;
 
 // ---------- state ----------
 const S = {
@@ -188,7 +221,7 @@ function normalize() {
   const b2 = new THREE.Box3().setFromObject(root);
   b2.getSize(S.size);
   S.radius = S.size.length() / 2;
-  ground.scale.setScalar(Math.max(S.size.x, S.size.z) * 3);
+  ground.scale.setScalar(Math.max(S.size.x, S.size.z) * (ar ? 3 : 6));
   updateSun();
 }
 function updateFacts() {
@@ -204,7 +237,7 @@ function frameOrbit() {
   camera.position.set(0.5, 0.42, 0.75).normalize().multiplyScalar(dist);
   camera.near = Math.max(0.02, r / 2000); camera.far = r * 60; camera.updateProjectionMatrix();
   controls.maxDistance = r * 8;
-  scene.fog.near = r * 6; scene.fog.far = r * 20;
+  if (scene.fog) { scene.fog.near = r * 6; scene.fog.far = r * 20; }
   controls.update();
 }
 
@@ -284,6 +317,13 @@ $('#timeRange').oninput = (e) => { S.hour = +e.target.value; $('#timeOut').textC
 $('#northRange').oninput = (e) => { S.north = +e.target.value; $('#northOut').textContent = `${S.north}°`; updateSun(); };
 $('#expRange').oninput = (e) => { renderer.toneMappingExposure = +e.target.value; $('#expOut').textContent = (+e.target.value).toFixed(2); };
 $('#shadowToggle').onchange = (e) => { sun.castShadow = e.target.checked; };
+function setInteriorLights(on) {
+  S.lightsOn = on; $('#lightsToggle').checked = on;
+  S.model?.traverse((o) => { if (o.userData?.lights) o.visible = on; });
+}
+$('#lightsToggle').onchange = (e) => setInteriorLights(e.target.checked);
+$('#hqToggle').checked = hq;
+$('#hqToggle').onchange = (e) => { hq = e.target.checked; };
 $('#unitSel').onchange = (e) => {
   S.unitMode = e.target.value;
   if (S.model) {
@@ -342,6 +382,7 @@ async function setMode(mode, opts = {}) {
     const st = opts.feet ? opts : defaultWalkStart();
     camera.near = 0.05; camera.far = Math.max(500, S.radius * 20); camera.updateProjectionMatrix();
     walk.start(st.feet, st.look);
+    setInteriorLights(true);
   } else {
     walk.stop();
     controls.enabled = true;
@@ -398,7 +439,7 @@ async function startAR() {
 function endAR() {
   document.body.classList.remove('ar-mode');
   $('#arUI').hidden = true;
-  scene.background = SKY; scene.fog = new THREE.Fog(SKY, S.radius * 6, S.radius * 20);
+  scene.background = skyTex || SKY; scene.fog = skyTex ? null : new THREE.Fog(SKY, S.radius * 6, S.radius * 20);
   ground.material = groundMat3D;
   placement.position.set(0, 0, 0); placement.rotation.set(0, 0, 0); placement.scale.setScalar(1); placement.visible = true;
   renderer.setAnimationLoop(loop);
@@ -508,12 +549,12 @@ function loop(time, frame) {
   if (S.mode === 'walk') walk.update(dt);
   else if (S.mode === 'orbit') controls.update();
   if (ar) { updateSun(); updateClip(); }
-  renderer.render(scene, camera);
+  if (hq && !renderer.xr.isPresenting) composer.render(dt); else renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(loop);
 addEventListener('resize', () => {
   if (renderer.xr.isPresenting) return;
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
 });
 
 // ---------- boot ----------
@@ -522,4 +563,4 @@ renderARScale();
 $('#timeOut').textContent = fmtHour(S.hour);
 loadVilla().catch((e) => { console.error(e); toast(String(e)); setLoading(false); });
 window.app.setMode = setMode; window.app.importFiles = importFiles; window.app.walk = walk; window.app.goViewpoint = goViewpoint;
-window.app.applyVisibility = applyVisibility; window.app.updateClip = updateClip; window.app.sunDirection = sunDirection;
+window.app.applyVisibility = applyVisibility; window.app.setInteriorLights = setInteriorLights; window.app.setHQ = (v) => { hq = v; }; window.app.updateClip = updateClip; window.app.sunDirection = sunDirection;

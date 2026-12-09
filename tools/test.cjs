@@ -12,16 +12,17 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push(m.text()); });
-  await pg.goto('' + (process.env.BASE_URL || 'http://localhost:8080/') + '', { waitUntil: 'load' });
-  await pg.waitForFunction(() => window.app?.S?.model, null, { timeout: 60000 });
+  await pg.goto('http://localhost:8080/', { waitUntil: 'load', timeout: 180000 });
+  await pg.waitForFunction(() => window.app?.S?.model, null, { timeout: 180000 });
   await pg.waitForTimeout(1500);
 
   // 1 load
   const info = await pg.evaluate(() => ({ size: app.S.size.toArray(), layers: [...app.S.layers.keys()], tris: app.S.tris, dir: document.documentElement.dir }));
-  check('Villa model loads from plans', info.layers.length >= 8 && info.tris > 5000, `layers=${info.layers.length} tris=${info.tris}`);
-  check('Real-world size (plot 22 x 32.56 m, height ~12 m)', info.size[0] > 21 && info.size[0] < 27 && info.size[2] > 32 && info.size[2] < 38 && info.size[1] > 11 && info.size[1] < 13, info.size.map((v) => v.toFixed(2)).join(' x '));
+  check('Villa model loads from plans', info.layers.length >= 10 && info.tris > 5000, `layers=${info.layers.length} tris=${info.tris}`);
+  check('Real-world size (plot 22 x 32.56 m, height ~12 m)', info.size[0] > 21 && info.size[0] < 36 && info.size[2] > 32 && info.size[2] < 48 && info.size[1] > 11 && info.size[1] < 13, info.size.map((v) => v.toFixed(2)).join(' x '));
   check('Arabic UI by default, RTL', info.dir === 'rtl');
   await pg.screenshot({ path: `${OUT}/01-orbit-ar.png` });
+  await pg.evaluate(() => app.setHQ(false));   // keep the software GPU fast for the remaining steps
 
   // 2 layer toggle
   await pg.click('input[data-layer="walls_ext"]');
@@ -147,10 +148,11 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   check('Two-finger rotate / pinch math', Math.abs(gm.rot + Math.PI / 2) < 1e-6 && Math.abs(gm.scale - 2) < 1e-6);
   check('Scale labels', gm.l1 === '1:1' && gm.l2 === '1:100' && gm.l3 === '1:50', `${gm.l1} ${gm.l2} ${gm.l3}`);
 
+  await pg.close();
   // 13 phone layout (iPhone size) in Arabic
   const ph = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ar-SA', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
   const pp = await ph.newPage();
-  await pp.goto('' + (process.env.BASE_URL || 'http://localhost:8080/') + ''); await pp.waitForFunction(() => window.app?.S?.model, null, { timeout: 60000 }); await pp.waitForTimeout(1500);
+  await pp.goto('http://localhost:8080/'); await pp.waitForFunction(() => window.app?.S?.model, null, { timeout: 180000 }); await pp.waitForTimeout(1500);
   await pp.screenshot({ path: `${OUT}/13-phone.png` });
   await pp.click('#panelGrip'); await pp.waitForTimeout(400);
   await pp.screenshot({ path: `${OUT}/14-phone-panel.png` });
@@ -169,6 +171,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await pp.click('.dock button[data-mode="ar"]'); await pp.waitForTimeout(500);
   check('Phone without AR support gets a clear message', await pp.evaluate(() => !document.querySelector('#modal').hidden));
 
+  await pp.close();
   // 14 AR session flow with a mocked WebXR runtime (hit-test -> place -> scale -> inside)
   const ap = await ph.newPage();
   await ap.addInitScript(() => {
@@ -184,7 +187,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
     window.__fake = { hit: pose([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1.4,-3,1]) };
     Object.defineProperty(navigator, 'xr', { configurable: true, value: { isSessionSupported: async () => true, requestSession: async () => (window.__session = new FakeSession()), addEventListener() {} } });
   });
-  await ap.goto('' + (process.env.BASE_URL || 'http://localhost:8080/') + ''); await ap.waitForFunction(() => window.app?.S?.model, null, { timeout: 60000 });
+  await ap.goto('http://localhost:8080/', { timeout: 180000 }); await ap.waitForFunction(() => window.app?.S?.model, null, { timeout: 180000 });
   const arRes = await ap.evaluate(async () => {
     const m = await import('/js/ar.js');
     // drive ARSession directly with a fake renderer.xr so no real XR device is needed

@@ -17,13 +17,13 @@
 
 ## التشغيل محلياً
 ```
-npx http-server . -p 8080
+npx http-server app -p 8080
 ```
 ثم افتح http://localhost:8080 . الكاميرا وAR تحتاج رابط HTTPS.
 
 ## النشر (رابط HTTPS للجوال)
-جذر المستودع موقع ثابت كامل، ومنشور على GitHub Pages: https://ibnalasime1997-arch.github.io/villa-ar-viewer/ انشره على أي استضافة ثابتة: GitHub Pages أو Netlify أو Cloudflare Pages.
-بعد النشر ضع الرابط في `js/config.js` (لرمز QR على الكمبيوتر).
+المجلد `app/` موقع ثابت كامل. انشره على أي استضافة ثابتة: GitHub Pages أو Netlify أو Cloudflare Pages.
+بعد النشر ضع الرابط في `app/js/config.js` (لرمز QR على الكمبيوتر).
 
 ## من Revit وSketchUp
 - SketchUp: File > Export > 3D Model > glTF Binary (.glb).
@@ -33,7 +33,7 @@ npx http-server . -p 8080
 ## إعادة بناء النموذج من ملف المساقط
 ```
 python3 tools/plan2json.py المساقط.pdf tools/plan.json
-python3 tools/build_villa.py tools/plan.json models/villa-spec.json
+python3 tools/build_villa.py tools/plan.json app/models/villa-spec.json
 ```
 `plan2json.py` يقرأ الجدران (التعبئة الرمادية) والنوافذ (الخطوط الزرقاء) من الـ PDF المتجهي ويحولها للأمتار.
 `build_villa.py` يبني الأدوار والبلاطات والفتحات بالارتفاعات من القطاعات وجداول الأبواب والنوافذ.
