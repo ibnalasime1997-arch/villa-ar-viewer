@@ -158,13 +158,20 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   await pp.screenshot({ path: `${OUT}/14-phone-panel.png` });
   await pp.click('#panelGrip');
   await pp.click('.dock button[data-mode="walk"]'); await pp.waitForTimeout(1200);
-  // joystick drag
-  const jb = await pp.locator('#joy').boundingBox();
+  // arrow pad: hold forward, then turn
   const f0 = await pp.evaluate(() => app.walk.feet.toArray());
-  await pp.mouse.move(jb.x + jb.width / 2, jb.y + jb.height / 2); await pp.mouse.down(); await pp.mouse.move(jb.x + jb.width / 2, jb.y + 5, { steps: 4 });
-  await pp.waitForTimeout(1500); await pp.mouse.up();
+  const y0 = await pp.evaluate(() => app.walk.yaw);
+  const ub = await pp.locator('#joy .up').boundingBox();
+  await pp.mouse.move(ub.x + ub.width / 2, ub.y + ub.height / 2); await pp.mouse.down();
+  await pp.evaluate(() => { for (let i = 0; i < 30; i++) app.walk.update(0.033); }); await pp.mouse.up();   // fixed timestep (headless GPU is slow)
   const fj = await pp.evaluate(() => app.walk.feet.toArray());
-  check('Phone: joystick moves the walker', Math.hypot(fj[0] - f0[0], fj[2] - f0[2]) > 0.3);
+  const rb = await pp.locator('#joy .rt').boundingBox();
+  await pp.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await pp.mouse.down();
+  await pp.evaluate(() => { for (let i = 0; i < 15; i++) app.walk.update(0.033); }); await pp.mouse.up();
+  const y1 = await pp.evaluate(() => app.walk.yaw);
+  const f2 = await pp.evaluate(() => app.walk.feet.toArray());
+  check('Phone: turn arrow turns without moving', y1 < y0 - 0.3 && Math.hypot(f2[0] - fj[0], f2[2] - fj[2]) < 0.05, `yaw ${y0.toFixed(2)}>${y1.toFixed(2)}`);
+  check('Phone: forward arrow walks', Math.hypot(fj[0] - f0[0], fj[2] - f0[2]) > 0.3, JSON.stringify([f0,fj]));
   await pp.screenshot({ path: `${OUT}/15-phone-walk.png` });
   // AR on Android without WebXR in headless -> explains requirement
   await pp.evaluate(() => app.setMode('orbit'));

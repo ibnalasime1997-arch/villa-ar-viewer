@@ -90,7 +90,14 @@
   <!-- viewpoints / walk -->
   <div id="vpBar" class="vpbar"></div>
   <div id="walkUI" hidden>
-    <div id="joy" class="joy"><div class="knob"></div></div>
+    <div id="joy" class="pad" dir="ltr">
+      <button class="pb up" data-dir="f" aria-label="forward">▲</button>
+      <button class="pb lt" data-dir="l" aria-label="turn left">↺</button>
+      <button class="pb rt" data-dir="r" aria-label="turn right">↻</button>
+      <button class="pb dn" data-dir="b" aria-label="back">▼</button>
+      <button class="pb sl" data-dir="sl" aria-label="step left">◀</button>
+      <button class="pb sr" data-dir="sr" aria-label="step right">▶</button>
+    </div>
     <p class="hint" data-i18n="walkHint"></p>
   </div>
 

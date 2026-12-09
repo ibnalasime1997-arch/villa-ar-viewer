@@ -1,4 +1,4 @@
-// First-person walkthrough: drag to look, joystick / WASD to move, gravity and
+// First-person walkthrough: drag to look, arrow pad / WASD to move, gravity and
 // wall collision against the visible model (uses three-mesh-bvh for fast rays).
 import * as THREE from 'three';
 
@@ -11,7 +11,6 @@ export class Walk {
     this.feet = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0;
     this.keys = new Set();
-    this.joy = new THREE.Vector2();
     this.vy = 0;
     this.ray = new THREE.Raycaster(); this.ray.firstHitOnly = true;
     this._bind();
@@ -30,20 +29,16 @@ export class Walk {
     this.dom.addEventListener('pointerup', end); this.dom.addEventListener('pointercancel', end);
     addEventListener('keydown', (e) => { if (this.enabled && !e.target.closest?.('input,select')) this.keys.add(e.code); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    // virtual joystick
-    const knob = this.joyEl.querySelector('.knob');
-    let jid = null;
-    const setJ = (e) => {
-      const r = this.joyEl.getBoundingClientRect();
-      let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-      this.joy.set(x, -y);
-      knob.style.transform = `translate(${x * 36}px,${y * 36}px)`;
-    };
-    this.joyEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); jid = e.pointerId; this.joyEl.setPointerCapture(e.pointerId); setJ(e); });
-    this.joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === jid) setJ(e); });
-    const jend = (e) => { if (e.pointerId !== jid) return; jid = null; this.joy.set(0, 0); knob.style.transform = ''; };
-    this.joyEl.addEventListener('pointerup', jend); this.joyEl.addEventListener('pointercancel', jend);
+    // on-screen arrow pad: hold ▲/▼ to walk, ◀/▶ to turn
+    this.held = new Set();
+    for (const b of this.joyEl.querySelectorAll('[data-dir]')) {
+      const d = b.dataset.dir;
+      const on = (e) => { e.preventDefault(); e.stopPropagation(); this.held.add(d); b.classList.add('on'); b.setPointerCapture?.(e.pointerId); };
+      const off = (e) => { this.held.delete(d); b.classList.remove('on'); };
+      b.addEventListener('pointerdown', on);
+      b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
   }
   start(feet, look) {
     this.enabled = true;
@@ -54,7 +49,7 @@ export class Walk {
     this._snapToFloor(true);
     this._apply();
   }
-  stop() { this.enabled = false; this.keys.clear(); this.joy.set(0, 0); }
+  stop() { this.enabled = false; this.keys.clear(); this.held?.clear(); this.joyEl.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
 
   _cast(origin, dir, far) {
     this.ray.set(origin, dir); this.ray.far = far;
@@ -77,8 +72,14 @@ export class Walk {
     if (K.has('KeyD')) fx += 1;
     if (K.has('ArrowLeft')) this.yaw += 1.8 * dt;
     if (K.has('ArrowRight')) this.yaw -= 1.8 * dt;
-    fx += this.joy.x; fz += this.joy.y;
-    const run = K.has('ShiftLeft') || K.has('ShiftRight') || Math.hypot(this.joy.x, this.joy.y) > 0.95;
+    const H = this.held;
+    if (H.has('f')) fz += 1;
+    if (H.has('b')) fz -= 1;
+    if (H.has('sl')) fx -= 1;
+    if (H.has('sr')) fx += 1;
+    if (H.has('l')) this.yaw += 1.6 * dt;
+    if (H.has('r')) this.yaw -= 1.6 * dt;
+    const run = K.has('ShiftLeft') || K.has('ShiftRight');
     const len = Math.hypot(fx, fz);
     if (len > 0.05) {
       const sp = (run ? RUN : SPEED) * Math.min(1, len) * dt / len;
