@@ -641,7 +641,7 @@ function loop(time, frame) {
   if (ar && frame) ar.frame(frame);
   if (photo.active) {
     photo.step();
-    $('#renderProg').textContent = `${Math.round(photo.progress * 100)}% · ${photo.samples} ${t('renderSamples')}`;
+    $('#renderProg').textContent = photo.done ? `${t('renderDone')} · ${photo.samples} ${t('renderSamples')}` : `${Math.round(photo.progress * 100)}% · ${photo.samples} ${t('renderSamples')}`;
     $('#renderBar').style.width = `${photo.progress * 100}%`;
     return;
   }

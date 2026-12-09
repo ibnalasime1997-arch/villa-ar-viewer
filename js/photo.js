@@ -49,7 +49,8 @@ export class PhotoRender {
     this.pt.setScene(scene, camera);
     this.active = true; this.t0 = performance.now();
   }
-  step() { if (this.active) this.pt.renderSample(); }
+  step() { if (this.active && !this.done) this.pt.renderSample(); }
+  get done() { return this.pt ? this.pt.samples >= this.target : false; }
   get samples() { return this.pt ? Math.floor(this.pt.samples) : 0; }
   get progress() { return Math.min(1, this.samples / this.target); }
   stop() {
