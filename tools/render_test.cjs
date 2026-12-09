@@ -17,7 +17,7 @@ const [OUT = '/tmp/render.png', VP = 'hall', N = '64', W = '800', H = '500'] = p
   console.log('scene ready', (Date.now() - t0) / 1000, 's');
   const url = await pg.evaluate(async (n) => {
     const t0 = performance.now();
-    while (app.photo.samples < n && performance.now() - t0 < 480000) { app.photo.step(); await new Promise((r) => setTimeout(r, 0)); }
+    while (app.photo.samples < n && performance.now() - t0 < (window.__cap || 480000)) { app.photo.step(); await new Promise((r) => setTimeout(r, 0)); }
     app.photo.step();
     return [app.photo.samples, app.renderer.domElement.toDataURL('image/png')];
   }, +N);

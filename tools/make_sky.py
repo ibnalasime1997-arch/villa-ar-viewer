@@ -53,7 +53,7 @@ def sky(W, H):
     col = np.where(tree[..., None], tcol, col)
     # ground below: lawn fading into haze
     g = el < -0.01
-    gcol = np.array([0.12, 0.17, 0.07]) * (0.85 + 0.3 * sample(N1, dx * 4, dz * 4)[..., None])
+    gcol = np.array([0.17, 0.155, 0.13]) * (0.85 + 0.3 * sample(N1, dx * 4, dz * 4)[..., None])
     col = np.where(g[..., None], gcol, col)
     return col.astype(np.float32)
 out = sys.argv[1]
