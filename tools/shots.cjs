@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const [out, p, t, mode] = process.argv.slice(2);
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await b.newPage({ viewport: { width: 1280, height: 800 } });
   await pg.goto(process.env.BASE_URL || 'http://localhost:8080/'); await pg.waitForFunction(() => window.app?.S?.model, null, { timeout: 90000 });
   await pg.evaluate(([p, t, mode]) => {

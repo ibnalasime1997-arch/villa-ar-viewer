@@ -150,3 +150,18 @@ body.ar-mode .panel{top:auto;bottom:calc(150px + var(--safe-b));max-height:45%}
 body.rendering #ui>*:not(#renderUI):not(.toast){visibility:hidden}
 .roomlist h4{margin:12px 0 6px;font-size:13px;color:var(--muted)}
 .roomlist .chip{font-size:13px;min-height:34px}
+
+/* 360 tour player */
+.pano360{position:fixed;inset:0;z-index:50;background:#000;touch-action:none}
+.pano360[hidden]{display:none}
+.pano360 canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.pano360 .ptop{position:absolute;top:10px;inset-inline:10px;display:flex;gap:8px;align-items:center}
+.pano360 .badge{background:#ffd400;color:#111;font-weight:700;border-radius:999px;padding:6px 10px;font-size:13px}
+.pano360 .ptitle{flex:1;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.pano360 .phint{position:absolute;top:56px;inset-inline:0;text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000;margin:0;pointer-events:none;opacity:.9}
+.pano360 .pbar{position:absolute;bottom:12px;inset-inline:10px;background:rgba(255,255,255,.92);border-radius:16px;padding:10px;display:grid;gap:8px}
+.pano360 .pbar .row{display:flex;align-items:center;flex-wrap:wrap}
+.pano360 .pbar input[type=range]{flex:1;min-width:120px}
+.pano360 .pchaps{display:flex;gap:6px;flex-wrap:wrap}
+.pano360 .pchaps .chip.on{background:#111;color:#fff}
+.pano360 .ptime{font-size:12px;color:#555;min-width:70px;text-align:center}

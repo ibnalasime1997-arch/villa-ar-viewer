@@ -67,6 +67,53 @@ function blocks(size, cols, rows, opt) {
   }
   return { A, Hc };
 }
+// travertine cladding as in the perspectives: 1.2 x 0.6 m slabs, staggered, warm cream,
+// dense horizontal banding, elongated pores, hairline joints (tile covers 2.4 m)
+function travertine(size) {
+  const A = canvas(size), Hc = canvas(size), a = A.getContext('2d'), hh = Hc.getContext('2d');
+  const cols = 2, rows = 4, bw = size / cols, bh = size / rows, px = size / 2.4 / 1000; // px per mm
+  hh.fillStyle = '#a0a0a0'; hh.fillRect(0, 0, size, size);
+  for (let r = 0; r < rows; r++) for (let c = -1; c <= cols; c++) {
+    const x0 = c * bw + (r % 2 ? bw / 2 : 0), y0 = r * bh;
+    a.save(); a.beginPath(); a.rect(x0, y0, bw, bh); a.clip();
+    hh.save(); hh.beginPath(); hh.rect(x0, y0, bw, bh); hh.clip();
+    const L = 81 + (rnd() - 0.5) * 2.2, H = 38 + (rnd() - 0.5) * 2, Sa = 36 + (rnd() - 0.5) * 4;
+    const gr = a.createLinearGradient(0, y0, 0, y0 + bh);
+    gr.addColorStop(0, hsl(H, Sa, L + 1)); gr.addColorStop(0.5, hsl(H + 1, Sa + 2, L - 1)); gr.addColorStop(1, hsl(H, Sa, L + 0.5));
+    a.fillStyle = gr; a.fillRect(x0, y0, bw, bh);
+    // horizontal sediment bands: wide soft ones, then many hairlines
+    for (let i = 0; i < 14; i++) {
+      const y = y0 + rnd() * bh, w = (4 + rnd() * 30) * px;
+      a.fillStyle = hsl(H + (rnd() - 0.5) * 4, Sa + 4, L + (rnd() > 0.5 ? 3 : -4), 0.1 + rnd() * 0.14);
+      a.beginPath(); a.moveTo(x0, y); for (let k = 0; k <= 12; k++) a.lineTo(x0 + k * bw / 12, y + (rnd() - 0.5) * 6 * px);
+      for (let k = 12; k >= 0; k--) a.lineTo(x0 + k * bw / 12, y + w + (rnd() - 0.5) * 6 * px); a.fill();
+    }
+    for (let i = 0; i < 160; i++) {
+      const y = y0 + rnd() * bh, xs = x0 + rnd() * bw * 0.6, len = bw * (0.15 + rnd() * 0.85);
+      const dark = rnd() > 0.45;
+      a.strokeStyle = dark ? hsl(H - 3, Sa + 12, L - 14 - rnd() * 10, 0.12 + rnd() * 0.3) : hsl(H + 3, Sa - 8, Math.min(96, L + 8), 0.2 + rnd() * 0.3);
+      a.lineWidth = (0.3 + rnd() * 1.4) * px * 1.6;
+      a.beginPath(); a.moveTo(xs, y); let yy = y;
+      for (let k = 1; k <= 10; k++) { yy += (rnd() - 0.5) * 1.6 * px; a.lineTo(xs + k * len / 10, yy); } a.stroke();
+    }
+    // pores (elongated along the bedding)
+    const np = 260 + rnd() * 200;
+    for (let i = 0; i < np; i++) {
+      const x = x0 + rnd() * bw, y = y0 + rnd() * bh, rx = (1 + rnd() * rnd() * 9) * px, ry = rx * (0.18 + rnd() * 0.3);
+      a.fillStyle = hsl(H - 4, Sa + 10, L - 24 - rnd() * 12, 0.55 + rnd() * 0.35); a.beginPath(); a.ellipse(x, y, rx, ry, (rnd() - 0.5) * 0.1, 0, 7); a.fill();
+      hh.fillStyle = `rgb(${50 + rnd() * 40},0,0)`; hh.beginPath(); hh.ellipse(x, y, rx, ry, 0, 0, 7); hh.fill();
+    }
+    a.restore(); hh.restore();
+  }
+  speckle(a, size, size, size * 30, () => hsl(36, 28, 70 + rnd() * 25, 0.12), 0.7);
+  // hairline joints with a slight shadow line
+  a.strokeStyle = hsl(36, 18, 62, 0.9); hh.strokeStyle = '#202020'; a.lineWidth = hh.lineWidth = Math.max(1.5, 3 * px);
+  for (let r = 0; r <= rows; r++) { const y = r * bh; for (const g of [a, hh]) { g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke(); } }
+  for (let r = 0; r < rows; r++) for (let c = 0; c <= cols; c++) {
+    const x = c * bw + (r % 2 ? bw / 2 : 0); for (const g of [a, hh]) { g.beginPath(); g.moveTo(x, r * bh); g.lineTo(x, (r + 1) * bh); g.stroke(); }
+  }
+  return { A, Hc };
+}
 function noiseTex(size, base, amp, n) {
   const A = canvas(size), a = A.getContext('2d'); a.fillStyle = base; a.fillRect(0, 0, size, size);
   speckle(a, size, size, n, () => (rnd() > 0.5 ? `rgba(255,255,255,${rnd() * amp})` : `rgba(0,0,0,${rnd() * amp})`), 1.2);
@@ -132,15 +179,27 @@ function porcelain(size) {
   for (let r = 0; r < rows; r++) for (let c = 0; c <= cols; c++) { const x = c * tw + (r % 2 ? tw / 2 : 0); for (const g of [a, hh]) { g.beginPath(); g.moveTo(x, r * th); g.lineTo(x, (r + 1) * th); g.stroke(); } }
   return { A, Hc };
 }
-function slats(size) {
+function slats(size) {   // teak-tone horizontal slats with grain, boards of varied length, shadow gaps
   const A = canvas(size), Hc = canvas(size), a = A.getContext('2d'), hh = Hc.getContext('2d');
-  const n = 16, sh = size / n;
+  const n = 16, sh = size / n, gap = Math.max(2, sh * 0.07);
   for (let i = 0; i < n; i++) {
-    const y = i * sh; a.fillStyle = hsl(28, 45, 40 + (rnd() - 0.5) * 6); a.fillRect(0, y, size, sh);
-    for (let k = 0; k < 30; k++) { a.strokeStyle = hsl(25, 50, 25 + rnd() * 10, 0.2); a.lineWidth = 0.5 + rnd(); const yy = y + rnd() * sh; a.beginPath(); a.moveTo(0, yy); a.lineTo(size, yy + (rnd() - 0.5) * 2); a.stroke(); }
-    const gr = hh.createLinearGradient(0, y, 0, y + sh); gr.addColorStop(0, '#303030'); gr.addColorStop(0.15, '#c0c0c0'); gr.addColorStop(0.85, '#b0b0b0'); gr.addColorStop(1, '#303030');
+    const y = i * sh; let x = -rnd() * size * 0.5;
+    while (x < size) {
+      const len = size * (0.45 + rnd() * 0.6), L = 42 + (rnd() - 0.5) * 9, Hh = 27 + (rnd() - 0.5) * 5;
+      const g = a.createLinearGradient(0, y, 0, y + sh); g.addColorStop(0, hsl(Hh, 48, L + 6)); g.addColorStop(0.5, hsl(Hh, 50, L)); g.addColorStop(1, hsl(Hh, 52, L - 7));
+      a.fillStyle = g; a.fillRect(x, y, len, sh);
+      for (let k = 0; k < 70; k++) {
+        a.strokeStyle = hsl(Hh - 4, 55, L - 12 - rnd() * 14, 0.12 + rnd() * 0.25); a.lineWidth = 0.4 + rnd() * 1.3;
+        let yy = y + gap + rnd() * (sh - 2 * gap); const x0 = x + rnd() * len * 0.3, x1 = x0 + len * (0.3 + rnd() * 0.7);
+        a.beginPath(); a.moveTo(x0, yy); for (let t = 1; t <= 8; t++) { yy += (rnd() - 0.5) * 1.2; a.lineTo(x0 + (x1 - x0) * t / 8, yy); } a.stroke();
+      }
+      if (rnd() < 0.25) { const kx = x + rnd() * len, ky = y + sh / 2; a.fillStyle = hsl(Hh - 6, 50, L - 22, 0.5); a.beginPath(); a.ellipse(kx, ky, sh * 0.12, sh * 0.06, 0, 0, 7); a.fill(); }
+      a.fillStyle = 'rgba(30,15,5,0.55)'; a.fillRect(x + len - 1, y, 1.5, sh);
+      x += len;
+    }
+    const gr = hh.createLinearGradient(0, y, 0, y + sh); gr.addColorStop(0, '#101010'); gr.addColorStop(gap / sh, '#101010'); gr.addColorStop(gap / sh + 0.08, '#c8c8c8'); gr.addColorStop(0.9, '#b8b8b8'); gr.addColorStop(1, '#707070');
     hh.fillStyle = gr; hh.fillRect(0, y, size, sh);
-    a.fillStyle = 'rgba(20,10,0,0.5)'; a.fillRect(0, y, size, 1.5);
+    a.fillStyle = 'rgba(18,9,2,0.85)'; a.fillRect(0, y, size, gap);
   }
   return { A, Hc };
 }
@@ -161,7 +220,7 @@ export function makeMaterials() {
     const m = new THREE.MeshStandardMaterial({ name, map: tex(A, meters), normalMap: tex(normalFromHeight(Hc, nStrength), meters, false), ...o });
     m.normalScale.set(1, 1); return m;
   };
-  const trav = blocks(1024, 2, 4, { h: 40, s: 30, l: 84, lv: 4, veins: 9, pits: 900, joint: 'hsl(38,20%,76%)', jw: 1.6 });
+  const trav = travertine(2048);
   const pav = blocks(512, 4, 8, { h: 36, s: 14, l: 74, lv: 8, joint: 'hsl(36,10%,55%)', jw: 2 });
   const side = blocks(512, 3, 6, { h: 30, s: 4, l: 56, lv: 8, joint: 'hsl(30,4%,35%)', jw: 2 });
   const roofT = blocks(512, 3, 3, { h: 35, s: 8, l: 78, lv: 5, joint: 'hsl(35,6%,60%)', jw: 2 });
@@ -176,14 +235,14 @@ export function makeMaterials() {
   const M = (o) => new THREE.MeshStandardMaterial(o);
   const plasterN = tex(normalFromHeight(plasterH, 1.2), 1.0, false);
   const mats = {
-    stone_ext: pbr('Travertine_Cladding_Cream', trav, 2.4, { roughness: 0.72 }, 3),
+    stone_ext: pbr('Travertine_Cladding_Cream', trav, 2.4, { roughness: 0.68 }, 4),
     plaster_ext: M({ name: 'Plaster_Exterior_Cream', color: 0xeadfca, roughness: 0.9, normalMap: plasterN }),
     plaster_int: M({ name: 'Paint_Interior_Off_White', color: 0xf4f0e8, roughness: 0.85, normalMap: plasterN }),
     stone: pbr('Marble_Stair_White_Carrara', carrara(1024), 1.4, { roughness: 0.12, envMapIntensity: 1.1 }, 0.6),
     concrete: M({ name: 'Concrete', color: 0xb9b5ad, roughness: 0.85, normalMap: plasterN }),
     tiles: pbr('Porcelain_Polished_120x60', porcelain(1024), 2.4, { roughness: 0.07, metalness: 0, envMapIntensity: 1.2 }, 1.2),
     wood: M({ name: 'Wood_Oak_Parquet', map: woodF, roughnessMap: woodR, bumpMap: woodB, bumpScale: 0.6, roughness: 0.9 }),
-    wood_slats: pbr('Garage_Door_Wood_Slats', slats(512), 1.6, { roughness: 0.5 }, 3),
+    wood_slats: pbr('Garage_Door_Wood_Slats', slats(1024), 1.6, { roughness: 0.45 }, 4),
     steel_dark: M({ name: 'Steel_Door_Dark', color: 0x34322f, roughness: 0.4, metalness: 0.7 }),
     glass: new THREE.MeshPhysicalMaterial({ name: 'Glass_Bronze', color: 0x8d8778, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.32, ior: 1.5, specularIntensity: 1, envMapIntensity: 2.2, depthWrite: false, side: THREE.DoubleSide }),
     alu: M({ name: 'Aluminium_Black_Anodized', color: 0x18181a, roughness: 0.32, metalness: 0.85 }),
@@ -194,17 +253,18 @@ export function makeMaterials() {
     road_line: M({ name: 'Road_Marking_White', color: 0xf2f2f0, roughness: 0.6 }),
     roof_tiles: pbr('Roof_Terrace_Tiles', roofT, 1.2, { roughness: 0.8 }, 2.5),
     water: new THREE.MeshPhysicalMaterial({ name: 'Water', color: 0x1e8fb8, roughness: 0.03, metalness: 0, normalMap: waterN, transparent: true, opacity: 0.88, envMapIntensity: 1.5 }),
-    leaf: M({ name: 'Palm_Leaf', color: 0x4f7a2e, roughness: 0.75, side: THREE.DoubleSide }),
-    trunk: M({ name: 'Palm_Trunk', color: 0x7a5d40, roughness: 1 }),
+    leaf: M({ name: 'Palm_Leaf', color: 0x5d7f34, roughness: 0.6, side: THREE.DoubleSide }),
+    trunk: M({ name: 'Palm_Trunk', color: 0x8a6c4c, roughness: 1, normalMap: plasterN }),
     fabric: M({ name: 'Fabric_Sofa_Beige', color: 0xcbbfa8, roughness: 0.95 }),
     fabric_dark: M({ name: 'Fabric_Charcoal', color: 0x45484d, roughness: 0.95 }),
     furn_wood: M({ name: 'Furniture_Walnut', map: woodF, color: 0x9a7a5a, roughness: 0.55 }),
     lamp: M({ name: 'Light_Fixture_Warm', color: 0xfff2d6, emissive: 0xffd9a0, emissiveIntensity: 2.2, roughness: 0.5 }),
-    trim: M({ name: 'Facade_Frame_Cream', color: 0xf2e9d8, roughness: 0.8, normalMap: plasterN }),
+    trim: null,
     vent: M({ name: 'Facade_Vent_Dark', color: 0x2a2724, roughness: 0.8 }),
     gypsum: M({ name: 'Gypsum_Ceiling_White', color: 0xf7f5f1, roughness: 0.95 }),
     cove: M({ name: 'Cove_LED_Warm', color: 0xffe7c2, emissive: 0xffcf8a, emissiveIntensity: 3.0, roughness: 0.6 }),
   };
+  mats.trim = mats.stone_ext.clone(); mats.trim.name = 'Facade_Frame_Travertine_Light'; mats.trim.color.set(0xfff9ef);
   const P = (o) => new THREE.MeshPhysicalMaterial(o);
   const wt = porcelain(1024);
   Object.assign(mats, itemMaterials(M, P, {
@@ -235,19 +295,37 @@ function prism(p) {
   return g;
 }
 
-function palm(x, z, h) {
+function palm(x, z, h) {   // date palm: ringed trunk, crown of pinnate drooping fronds
   const geos = [];
-  const tr = new THREE.CylinderGeometry(0.13, 0.22, h, 8); tr.translate(x, h / 2, z); geos.push(['trunk', tr]);
-  for (let i = 0; i < 9; i++) {
-    const leaf = new THREE.PlaneGeometry(2.4, 0.45, 4, 1);
-    const pos = leaf.attributes.position;
-    for (let k = 0; k < pos.count; k++) { const u = pos.getX(k) + 1.2; pos.setZ(k, -0.12 * u * u); }  // droop
-    leaf.translate(1.2, 0, 0);
-    leaf.rotateX(-Math.PI / 2);
-    leaf.rotateZ(0.25);
-    leaf.rotateY((i / 9) * Math.PI * 2 + Math.random() * 0.3);
-    leaf.translate(x, h, z);
-    geos.push(['leaf', leaf]);
+  const tr = new THREE.CylinderGeometry(0.16, 0.24, h, 14, Math.round(h * 8));
+  const tp = tr.attributes.position;
+  for (let k = 0; k < tp.count; k++) {   // leaf-base rings
+    const y = tp.getY(k), r = 1 + 0.07 * Math.max(0, Math.sin((y + h / 2) * 8 * Math.PI)), lean = ((y + h / 2) / h) ** 2 * 0.25;
+    tp.setX(k, tp.getX(k) * r + lean); tp.setZ(k, tp.getZ(k) * r);
+  }
+  tr.computeVertexNormals(); tr.translate(x, h / 2, z); geos.push(['trunk', tr]);
+  const top = new THREE.Vector3(x + 0.25, h, z);
+  const nF = 18;
+  for (let f = 0; f < nF; f++) {
+    const az = (f / nF) * Math.PI * 2 + (rnd() - 0.5) * 0.3, tilt = 0.15 + (f % 3) * 0.35 + rnd() * 0.2, L = 2.2 + rnd() * 0.8;
+    const pts = [], seg = 14;
+    for (let k = 0; k <= seg; k++) { const u = k / seg; pts.push([u * L * Math.cos(tilt * 0.6), u * L * Math.sin(tilt) - 1.1 * u * u * L * 0.5]); }
+    const P = [], I = [];
+    const ca = Math.cos(az), sa = Math.sin(az);
+    const W = (px, py, side) => [top.x + px * ca - side * sa, top.y + py, top.z + px * sa + side * ca];
+    for (let k = 1; k < seg; k++) {
+      const [px, py] = pts[k], [qx, qy] = pts[k + 1], u = k / seg;
+      const ll = 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.08;   // leaflet length along the frond
+      for (const side of [-1, 1]) {
+        const b = P.length / 3;
+        P.push(...W(px, py, 0), ...W(qx, qy, 0), ...W(px + 0.18 * ll, py - 0.25 * ll, side * ll));
+        I.push(b, b + 1, b + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(P.length / 3 * 2).fill(0), 2)); g.setIndex(I); g.computeVertexNormals();
+    geos.push(['leaf', g]);
+    const rach = []; for (let k = 0; k <= seg; k++) rach.push(new THREE.Vector3(...W(pts[k][0], pts[k][1], 0)));
+    geos.push(['trunk', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rach), 10, 0.025, 4)]);
   }
   return geos;
 }
@@ -275,7 +353,7 @@ export function buildVillaFromSpec(spec) {
     const l = new THREE.BoxGeometry(0.08, 0.02, 0.06); l.rotateY(Math.atan2(nx, nz)); l.translate(x + nx * 0.05, y - 0.15, z + nz * 0.05);
     push('site', -1, 'lamp', l);
   }
-  for (const [x, z] of spec.trees) for (const [m, g] of palm(x, z, 4.5 + Math.random() * 2)) push('site', -1, m, g);
+  for (const [x, z] of spec.trees) for (const [m, g] of palm(x, z, 4.5 + rnd() * 2)) push('site', -1, `${m}~`, g.index ? g : g);
   // interior items keep their own (smooth) normals: separate merge groups
   buildItems(spec.items || [], (layer, level, mat, geo) => push(layer, level, `${mat}~`, geo));
 

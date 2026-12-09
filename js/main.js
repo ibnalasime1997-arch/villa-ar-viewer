@@ -17,6 +17,7 @@ import { buildVillaFromSpec } from './villa-building.js';
 import { Walk } from './walk.js';
 import { Tour } from './tour.js';
 import { PhotoRender } from './photo.js';
+import { Pano360 } from './pano360.js';
 import { ARSession, arSupported, scaleLabel } from './ar.js';
 import { classifyLayer, LAYER_ORDER, LAYER_COLORS } from './layers.js';
 import { openQuickLook, isIOS, quickLookSupported } from './quicklook.js';
@@ -52,15 +53,21 @@ const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environment = envTex;
 scene.environmentIntensity = 0.55;
 const MOBILE = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// real sky + image-based lighting (HDRI from Poly Haven, CC0)
-let skyTex = null;
-new HDRLoader().load(`${window.ASSET_BASE || ''}textures/sky_quarry_1k.hdr`, (t) => {
+// sky: procedural blue sky with cumulus and a tree line (tools/make_sky.py):
+// a 4k image for the background, a 1k HDR (no sun disc; the sun is the directional light) for lighting
+let skyTex = null, skyBg = null;
+new HDRLoader().load(`${window.ASSET_BASE || ''}textures/sky_clouds_1k.hdr`, (t) => {
   t.mapping = THREE.EquirectangularReflectionMapping;
   skyTex = t;
   const env = pmrem.fromEquirectangular(t).texture;
-  scene.environment = env; scene.environmentIntensity = 0.9;
-  if (!ar) { scene.background = t; scene.backgroundIntensity = 1; scene.fog = null; }
+  scene.environment = env; scene.environmentIntensity = 1.0;
+  if (!ar && !skyBg) { scene.background = t; scene.fog = null; }
 }, undefined, (e) => console.warn('sky', e));
+new THREE.TextureLoader().load(`${window.ASSET_BASE || ''}textures/sky_clouds_4k.jpg`, (t) => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  skyBg = t;
+  if (!ar) { scene.background = t; scene.backgroundIntensity = 1.0; scene.fog = null; }
+});
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 2000);
 camera.position.set(30, 25, 40);
@@ -80,7 +87,12 @@ const content = new THREE.Group(); content.name = 'content';
 placement.add(content);
 scene.add(placement);
 
-const groundMat3D = new THREE.MeshStandardMaterial({ color: 0xcdbd9c, roughness: 1 });
+const groundMat3D = new THREE.MeshStandardMaterial({ color: 0xd6dccb, roughness: 1 });
+{ // lawn around the plot, as in the perspectives
+  const gt = new THREE.TextureLoader().load(`${window.ASSET_BASE || ''}textures/grass.jpg`);
+  gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; gt.repeat.set(140, 140);
+  groundMat3D.map = gt;
+}
 const groundMatAR = new THREE.ShadowMaterial({ opacity: 0.35 });
 // ground fades out at its edge so it blends into the sky image
 {
@@ -155,7 +167,7 @@ function updateSun() {
   cam.left = cam.bottom = -R * 1.15; cam.right = cam.top = R * 1.15; cam.near = R * 0.2; cam.far = R * 5;
   cam.updateProjectionMatrix();
   const h = S.hour; const low = Math.max(0, 1 - Math.abs(h - 12) / 6.5);
-  sun.intensity = 0.6 + 2.2 * Math.min(1, low * 1.6);
+  sun.intensity = 0.8 + 2.8 * Math.min(1, low * 1.6);
   sun.color.setHSL(0.09, 0.6 * (1 - low) + 0.2, 0.75 + 0.15 * low);
 }
 function updateClip() {
@@ -198,6 +210,7 @@ function setModel(root, { name, isVilla = false, usdzUrl = null } = {}) {
   normalize();
   S.north = root.userData.northDeg ?? 0;
   $('#northRange').value = S.north; $('#northOut').textContent = `${S.north}°`;
+  updateSun();   // north is known only now: re-aim the sun (it was lighting the wrong facades)
   S.viewpoints = (root.userData.viewpoints || []).map((v) => ({ id: v.id, pos: new THREE.Vector3(...v.pos), look: new THREE.Vector3(...v.look) }));
   setTimeout(buildRooms, 0);
   buildLayers();
@@ -407,19 +420,65 @@ function startTour() {
 }
 $('#tourPlay').onclick = () => { if (tour.t >= tour.duration) tour.reset(); tour.playing = !tour.playing; tourUI(); };
 $('#tourStop').onclick = () => setMode('orbit');
+// drag (finger or mouse) to look around 360 deg while the tour keeps walking; double tap re-centres
+{
+  const el = renderer.domElement; let drag = null, lastTap = 0;
+  el.addEventListener('pointerdown', (e) => {
+    if (S.mode !== 'tour') return;
+    const now = performance.now(); if (now - lastTap < 300) { tour.lookYaw = 0; tour.lookPitch = 0; tour.look(0, 0); } lastTap = now;
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; el.setPointerCapture?.(e.pointerId);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag || S.mode !== 'tour' || e.pointerId !== drag.id) return;
+    const k = (camera.fov * Math.PI / 180) / el.clientHeight;
+    tour.look((e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const up = () => { drag = null; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
 $('#tourSeek').oninput = (e) => { tour.yaw = null; tour.pose(+e.target.value / 1000 * tour.duration, 1); };
 tour.onEnd = tourUI;
-$('#btnTour').onclick = () => {
+function flatVideo() {
   const v = document.createElement('video');
   v.src = 'media/tour.mp4'; v.controls = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
   v.setAttribute('playsinline', ''); v.className = 'tourvid';
   const live = document.createElement('button'); live.className = 'chip'; live.textContent = t('tourLive'); live.onclick = startTour;
   v.onerror = () => { v.replaceWith(p(t('tourNoVideo'))); };
   modal([p(t('tourTitle')), v, live], 'wide');
+}
+// 360 tour: chapters listed in media/tour360.json; falls back to the flat video
+const pano = new Pano360($('#pano360'), { t });
+let panoChapters = null, panoCh = 0;
+const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function panoOpen(i) {
+  panoCh = i; const c = panoChapters[i];
+  $('#panoTitle').textContent = t('panoTitle');
+  $('#panoChapters').replaceChildren(...panoChapters.map((ch, k) => {
+    const b = document.createElement('button'); b.className = `chip${k === i ? ' on' : ''}`; b.textContent = `${k + 1}. ${t(ch.key)}`; b.onclick = () => panoOpen(k); return b;
+  }));
+  pano.open(`media/${c.file}`);
+}
+pano.video.addEventListener('ended', () => { if (panoCh + 1 < panoChapters.length) panoOpen(panoCh + 1); });
+pano.onTick = (v) => {
+  if (v.duration) { $('#panoSeek').value = Math.round(v.currentTime / v.duration * 1000); $('#panoTime').textContent = `${fmtT(v.currentTime)} / ${fmtT(v.duration)}`; }
+  $('#panoPlay').textContent = v.paused ? '▶' : '❚❚';
 };
+$('#panoPlay').onclick = () => { const v = pano.video; if (v.paused) v.play().catch(() => {}); else v.pause(); };
+$('#panoSeek').oninput = (e) => { const v = pano.video; if (v.duration) v.currentTime = e.target.value / 1000 * v.duration; };
+$('#panoClose').onclick = () => pano.close();
+$('#panoGyro').onclick = async () => { const on = await pano.toggleGyro(); $('#panoGyro').classList.toggle('on', on); };
+$('#panoFlat').onclick = () => { pano.close(); flatVideo(); };
+$('#panoLive').onclick = () => { pano.close(); startTour(); };
+$('#btnTour').onclick = async () => {
+  if (!panoChapters) { try { panoChapters = (await (await fetch('media/tour360.json')).json()).chapters; } catch { panoChapters = []; } }
+  if (panoChapters.length) panoOpen(0); else flatVideo();
+};
+window.app.pano = pano;
 
 // ---------- photoreal render (path tracing) of the current view ----------
 const photo = new PhotoRender(renderer, { mobile: MOBILE });
+photo.sunLight = sun;
 async function startRender() {
   if (renderer.xr.isPresenting || photo.active) return;
   tour.playing = false; tourUI();
@@ -460,7 +519,7 @@ async function setMode(mode, opts = {}) {
     walk.stop(); controls.enabled = false;
     camera.fov = 66; camera.near = 0.05; camera.far = Math.max(500, S.radius * 20); camera.updateProjectionMatrix();
     setInteriorLights(true);
-    tour.reset(); tour.pose(0); tour.playing = true; tourUI();
+    tour.reset(); tour.pose(0); tour.playing = true; tourUI(); toast(t('tourDrag'), 4000);
   } else if (mode === 'walk') {
     camera.fov = 50;
     document.activeElement?.blur?.();
@@ -526,7 +585,7 @@ async function startAR() {
 function endAR() {
   document.body.classList.remove('ar-mode');
   $('#arUI').hidden = true;
-  scene.background = skyTex || SKY; scene.fog = skyTex ? null : new THREE.Fog(SKY, S.radius * 6, S.radius * 20);
+  scene.background = skyBg || skyTex || SKY; scene.fog = skyTex ? null : new THREE.Fog(SKY, S.radius * 6, S.radius * 20);
   ground.material = groundMat3D;
   placement.position.set(0, 0, 0); placement.rotation.set(0, 0, 0); placement.scale.setScalar(1); placement.visible = true;
   renderer.setAnimationLoop(loop);
@@ -667,6 +726,52 @@ window.app.applyVisibility = applyVisibility; window.app.setInteriorLights = set
 
 // frame-exact rendering for recording the tour video (tools/record_tour.cjs)
 window.app.tour = tour;
+// 360 frame: a cube map around the eye, unwrapped to an equirect centred on the walking direction
+let pano3 = null;
+window.app.tourFrame360 = (t, dt, W = 3072, face = 1024) => {
+  if (S.mode !== 'tour') { setMode('tour'); tour.playing = false; }
+  tour.pose(t, dt);
+  if (!pano3 || pano3.W !== W) {
+    const rt = new THREE.WebGLCubeRenderTarget(face, { type: THREE.HalfFloatType, generateMipmaps: false });
+    const cc = new THREE.CubeCamera(0.05, 2000, rt);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { cube: { value: rt.texture }, yaw: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `uniform samplerCube cube; uniform float yaw; varying vec2 vUv;
+        #include <common>
+        void main(){
+          float lon = (vUv.x - 0.5) * 6.2831853, lat = (vUv.y - 0.5) * 3.1415927;
+          vec3 d = vec3(sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat));
+          float c = cos(yaw), s = sin(yaw);
+          d = vec3(c * d.x + s * d.z, d.y, -s * d.x + c * d.z);
+          gl_FragColor = vec4(textureCube(cube, d).rgb, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      toneMapped: true, depthTest: false, depthWrite: false,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+    const qs = new THREE.Scene(); qs.add(quad);
+    pano3 = { W, rt, cc, mat, qs, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+    renderer.setPixelRatio(1); renderer.setSize(W, W / 2, false);
+    scene.add(cc);
+  }
+  // only the K nearest room lights matter (range 11 m): keep a fixed pool of K lights and move them
+  // to the nearest fixtures each frame (constant light count = no shader recompiles, ~5x faster shading)
+  if (!pano3.pool) {
+    const lg = []; S.model.traverse((o) => { if (o.userData?.lights) lg.push(o); });
+    const all = []; lg.forEach((g) => g.children.forEach((l) => { if (l.isPointLight) all.push(l); }));
+    pano3.src = all.map((l) => l.getWorldPosition(new THREE.Vector3()));
+    pano3.pool = all.slice(0, 6); all.slice(6).forEach((l) => { l.visible = false; });
+  }
+  const near = pano3.src.map((p, i) => [p.distanceToSquared(camera.position), i]).sort((a, b) => a[0] - b[0]).slice(0, pano3.pool.length);
+  pano3.pool.forEach((l, k) => { l.parent.worldToLocal(l.position.copy(pano3.src[near[k][1]])); });
+  pano3.cc.position.copy(camera.position);
+  pano3.cc.update(renderer, scene);
+  pano3.mat.uniforms.yaw.value = tour.yaw;
+  renderer.render(pano3.qs, pano3.cam);
+  return renderer.domElement.toDataURL('image/jpeg', 0.9);
+};
 window.app.tourFrame = (t, dt) => {
   if (S.mode !== 'tour') { setMode('tour'); tour.playing = false; }
   tour.pose(t, dt);

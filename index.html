@@ -116,6 +116,17 @@
     <button id="tourStop" class="chip" data-i18n="close">إغلاق</button>
   </div>
 
+  <div id="pano360" class="pano360" hidden>
+    <canvas></canvas>
+    <div class="ptop"><span class="badge">360°</span><span id="panoTitle" class="ptitle"></span><button id="panoClose" class="chip" data-i18n="close">إغلاق</button></div>
+    <p class="phint" data-i18n="panoHint"></p>
+    <div class="pbar">
+      <div id="panoChapters" class="pchaps"></div>
+      <div class="row gap"><button id="panoPlay" class="chip dark">❚❚</button><input id="panoSeek" type="range" min="0" max="1000" value="0" aria-label="progress"><span id="panoTime" class="ptime"></span></div>
+      <div class="row gap"><button id="panoGyro" class="chip" data-i18n="panoGyro">🧭 حركة الجوال</button><button id="panoFlat" class="chip" data-i18n="panoFlat">الفيديو العادي</button><button id="panoLive" class="chip" data-i18n="tourLive">جولة مباشرة</button></div>
+    </div>
+  </div>
+
   <div id="renderUI" class="renderui" hidden>
     <div class="row gap"><strong data-i18n="renderTitle">ريندر واقعي</strong><span id="renderProg" class="sub"></span></div>
     <div class="bar"><i id="renderBar"></i></div>

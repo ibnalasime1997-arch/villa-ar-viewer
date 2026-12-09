@@ -70,7 +70,14 @@ export class Tour {
     const f = (t - T[lo]) / ((T[hi] - T[lo]) || 1);
     return (lo + f) / this.N;
   }
-  reset() { this.t = 0; this.yaw = null; this.pitch = 0; }
+  reset() { this.t = 0; this.yaw = null; this.pitch = 0; this.lookYaw = 0; this.lookPitch = 0; }
+  /** free look on top of the guided gaze (drag to look around 360 deg while walking) */
+  look(dYaw, dPitch) { this.lookYaw = (this.lookYaw || 0) + dYaw; this.lookPitch = Math.max(-1.2, Math.min(1.2, (this.lookPitch || 0) + dPitch)); if (this.yaw !== null && this.yaw !== undefined) this._orient(); }
+  _orient() {
+    const pt = Math.max(-1.45, Math.min(1.45, this.pitch + (this.lookPitch || 0)));
+    this.camera.quaternion.setFromEuler(new THREE.Euler(pt, this.yaw + (this.lookYaw || 0), 0, 'YXZ'));
+    this.camera.updateMatrixWorld();
+  }
 
   /** place the camera for time t; dt drives the turn smoothing (deterministic for a fixed dt) */
   pose(t, dt = 1 / 30) {
@@ -97,8 +104,7 @@ export class Tour {
     const wantPitch = 0.07 + Math.atan2(tgt.y - p.y, Math.max(0.6, Math.hypot(dx, dz))) * 0.6;
     this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 2.5);
     this.camera.position.set(p.x, p.y + this.eye, p.z);
-    this.camera.quaternion.setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
-    this.camera.updateMatrixWorld();
+    this._orient();
   }
   update(dt) {
     if (!this.playing) return;

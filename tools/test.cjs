@@ -80,9 +80,18 @@ const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info });
   check('Walls stop the walker (collision)', w2.l[0] > 0 && w2.l[0] < 22 && w2.l[2] > 0 && w2.l[2] < 32.6, `local x=${w2.l[0].toFixed(2)} z=${w2.l[2].toFixed(2)}`);
   // guided tour (eye level 1.5 m: ground -> first -> annex) + video icon
   check('Video tour icon is shown', await pg.isVisible('#btnTour'));
-  await pg.click('#btnTour'); await pg.waitForTimeout(300);
-  check('Video tour icon opens the tour video', await pg.evaluate(() => /media\/tour\.mp4$/.test(document.querySelector('#modalBody video')?.src || '')));
+  await pg.click('#btnTour'); await pg.waitForTimeout(800);
+  const p360 = await pg.evaluate(() => ({ open: !document.querySelector('#pano360').hidden, src: app.pano.video.getAttribute('src') || '', chaps: document.querySelectorAll('#panoChapters .chip').length }));
+  check('Tour icon opens the 360° video player with floor chapters', p360.open && /media\/tour360-1\.mp4$/.test(p360.src) && p360.chaps === 3, JSON.stringify(p360));
+  const box = await pg.locator('#pano360 canvas').boundingBox();
+  const y0 = await pg.evaluate(() => app.pano.yaw);
+  await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pg.mouse.down(); await pg.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2, { steps: 5 }); await pg.mouse.up();
+  check('Dragging the 360° video turns the view', Math.abs((await pg.evaluate(() => app.pano.yaw)) - y0) > 0.3);
+  await pg.evaluate(() => document.querySelector('#panoFlat').click()); await pg.waitForTimeout(300);
+  check('Flat video is still available from the 360° player', await pg.evaluate(() => /media\/tour\.mp4$/.test(document.querySelector('#modalBody video')?.src || '') && document.querySelector('#pano360').hidden));
   await pg.click('#modalBody button'); await pg.waitForTimeout(300);
+  const look = await pg.evaluate(() => { app.tour.playing = false; app.tour.pose(20, 1 / 8); const q0 = app.camera.quaternion.clone(); app.tour.look(1.2, 0); const d = q0.angleTo(app.camera.quaternion); app.tour.look(-1.2, 0); return d; });
+  check('Live tour: drag looks around while walking', look > 1.1, `turned ${look.toFixed(2)} rad`);
   const tr = await pg.evaluate(() => {
     const T = app.tour, eyeAt = (t) => { T.pose(t, 1 / 8); return app.S.model.worldToLocal(app.camera.position.clone()).y; };
     T.playing = false;
