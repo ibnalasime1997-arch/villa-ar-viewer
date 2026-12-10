@@ -1,0 +1,5 @@
+{ "chapters": [
+  { "file": "tour360-1.mp4", "key": "panoCh1" },
+  { "file": "tour360-2.mp4", "key": "panoCh2" },
+  { "file": "tour360-3.mp4", "key": "panoCh3" }
+] }

@@ -26,7 +26,7 @@ const FPS = +arg('--fps', 15), W = +arg('--w', 3072), FACE = +arg('--face', 1024
   }
   const OUT = process.argv[2], FROM = +arg('--from', 0);
   const end = +arg('--to', await pg.evaluate(() => app.tour.duration));
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-maxrate', '3500k', '-bufsize', '7000k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-maxrate', '3500k', '-bufsize', '7000k', '-pix_fmt', 'yuv420p', ...(OUT.endsWith('.ts') ? ['-f', 'mpegts'] : ['-movflags', '+faststart']), OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
   const n = Math.round((end - FROM) * FPS) - 1; const t0 = Date.now();
   await pg.evaluate(([from, fps]) => {
     app.setMode('tour'); app.tour.playing = false; app.tour.reset();
