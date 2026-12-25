@@ -59,7 +59,7 @@ WP={'W1':wind(.8,CPwA,CPl,-.5,+GCPI),'W2':wind(.8,CPwA,CPl,-.5,-GCPI),
     'W3':wind(.8,CPwB,CPl,-.5,+GCPI),'W4':wind(.8,CPwB,CPl,-.5,-GCPI),
     'W5':wind(-.7,-.9,-.9,-.7,+GCPI),'W6':wind(-.7,-.18,-.18,-.7,-GCPI)}
 class Frame:
-    def __init__(s,col,raf,haunch=True,HL=2.0,Hd=None,n=(28,40)):
+    def __init__(s,col,raf,haunch=True,HL=2.5,Hd=None,n=(28,40)):
         s.c,s.r=Sec(col),Sec(raf); s.HL=HL; s.haunch=haunch
         s.Hd=Hd or (s.r.h-s.r.tf-s.r.r)   # extra depth at column face
         nc,nr=n; s.xf=s.c.h/2000

@@ -1,7 +1,7 @@
 """Runs every check and returns one dict R used by report.py. Run directly for a text summary."""
 from frame import *
-PUR=[.10,1.17,2.24]+[round(2.24+1.31*i,2) for i in range(1,7)]; FLYR=[2.24,4.86,7.48,10.10]
-GIRT=[1.7,3.3,4.9,6.5]; FLYC=[0,3.3,6.5]; FNT=620.; FNV=372.
+PUR=[.10,1.43,2.75,4.22,5.69,7.16,8.63,10.10]; FLYR=[2.75,5.69,8.63,10.10]; HLEN=2.5; SPP=1.47
+GIRT=[1.7,3.35,5.0,6.6]; FLYC=[0,3.35,6.6]; YC=6.6; BP,GA,PF,TS=170,90,40,15; FNT=620.; FNV=372.
 Ab=lambda d:math.pi*d*d/4
 def cb(xs,ms,a,b):
     f=lambda t:abs(np.interp(a+t*(b-a),xs,ms)); mx=max(f(t) for t in np.linspace(0,1,41))
@@ -26,7 +26,7 @@ def checks(F,combs=COMB):
         for side in(0,1):
             m=M if side==0 else M[::-1]; n=el if side==0 else el[::-1]; v=np.abs(V[:-1] if side==0 else V[::-1][:-1])
             nr_=np.r_[n[nc:nc+nr],n[nc+nr-1]]; mr=m[nc:nc+nr+1]
-            c=member(F.c,xc,m[:nc+1],np.r_[n[:nc],n[nc-1]],FLYC,up,He,0,6.5); r=member(F.r,xr,mr,nr_,inner,outer,2*sl,hxe,sl); hb=dict(r=0)
+            c=member(F.c,xc,m[:nc+1],np.r_[n[:nc],n[nc-1]],FLYC,up,He,0,YC); r=member(F.r,xr,mr,nr_,inner,outer,2*sl,hxe,sl); hb=dict(r=0)
             for i in range(nr+1):
                 x=xr[i]*cs
                 if F.xf-1e-9<=x<=F.xf+F.HL:
@@ -54,28 +54,29 @@ def flex(F0,k):
 # ---------------- connections -----------------
 def yl4E(bp,g,pfi,pfo,h0,h1): s=.5*math.sqrt(bp*g); return bp/2*(h1*(1/pfi+1/s)+h0/pfo-.5)+2/g*h1*(pfi+s),s
 def ylcf(bf,g,psi,pso,h0,h1): s=.5*math.sqrt(bf*g); return bf/2*(h1*(1/s+1/psi)+h0*(1/s+1/pso))+2/g*(h1*(s+psi)+h0*(s+pso)),s
-def knee(F,Mu,Nt=0,d=20,tp=20,bp=180,g=100,pf=45):
+def knee(F,Mu,Nt=0,d=20,tp=18,bp=BP,g=GA,pf=PF):
     r,c=F.r,F.c; cs=math.cos(th); D=(r.h+F.Hd)/cs; tf=r.tf/cs; o=dict(D=D,tfb=tf,Nt=Nt)
     Mu=Mu+max(Nt,0)*(D-tf)/2e3; o['Mu']=Mu                      # axial tension converted to extra flange couple (conservative)
     o['h0']=D+pf-tf/2; o['h1']=D-1.5*tf-pf; o['Pt']=.75*FNT*Ab(d)/1e3
     o['phMnp']=2*o['Pt']*(o['h0']+o['h1'])/1e3; o['Tb']=Mu*1e3/(2*(o['h0']+o['h1']))
     o['Yp'],o['s']=yl4E(bp,g,pf,pf,o['h0'],o['h1']); o['tpreq']=math.sqrt(1.11*Mu*1e6/(.9*FY*o['Yp']))
-    ts=10; ps=(2*pf+tf-ts)/2; o['ps']=ps; o['Yc'],o['sc']=ylcf(c.b,g,ps,ps,o['h0'],o['h1']); o['tfreq']=math.sqrt(1.11*Mu*1e6/(.9*FY*o['Yc']))
+    ts=TS; ps=(2*pf+tf-ts)/2; o['ps']=ps; o['Yc'],o['sc']=ylcf(c.b,g,ps,ps,o['h0'],o['h1']); o['tfreq']=math.sqrt(1.11*Mu*1e6/(.9*FY*o['Yc']))
     o['Ff']=Mu*1e3/(D-tf); kc=c.tf+c.r; o['kc']=kc; hh=c.h-2*kc; o['hh']=hh
     o['Rwy']=(3*kc+tf+2*tp)*FY*c.tw/1e3; o['Rwb']=.5*.9*24*c.tw**3*math.sqrt(2e5*FY)/hh/1e3; o['Rfb']=.5*.9*6.25*c.tf**2*FY/1e3  # halved: top force is near the column end (J10)
     o['Rst']=.9*FY*2*55*ts/1e3; o['Fst']=o['Ff']-min(o['Rwy'],o['Rwb'],o['Rfb']); o['Vpz']=.9*.6*FY*c.h*c.tw/1e3; o['rv']=.75*FNV*Ab(d)/1e3
+    c3=2*pf+tf; s_=o['sc']; Yu=c.b/2*(o['h0']+o['h1'])/s_+2/g*(o['h1']*(s_+.75*c3)+o['h0']*(s_+.25*c3)+c3*c3/2)+g/2; o['Yu']=Yu; o['tfu']=math.sqrt(1.11*Mu*1e6/(.9*FY*Yu))   # unstiffened flange
     lw=r.b+(r.b-r.tw-2*r.r); o['Lw']=lw; o['Rw']=.75*.6*482*1.5*.707*8*lw/1e3; o['Ffull']=.9*FY*r.b*r.tf/1e3
     return o
-def run(c=400,r=360):
-    F=Frame(c,r); ch=checks(F); R=dict(F=F,ch=ch); R['gc'],R['gr'],R['gh']=(gov(ch,k) for k in('col','raf','hau'))
+def run(c=400,r=300):
+    F=Frame(c,r,HL=HLEN); ch=checks(F); R=dict(F=F,ch=ch); R['gc'],R['gr'],R['gh']=(gov(ch,k) for k in('col','raf','hau'))
     K=[(s['Mf'],x['id'],s) for x in ch for s in x['s']]; R['kc']=min(K,key=lambda t:t[0]); R['ko']=max(K,key=lambda t:t[0])
     R['knee']=knee(F,abs(R['kc'][0]),R['kc'][2]['Nk']); R['kneeo']=knee(F,R['ko'][0],R['ko'][2]['Nk'])
     for k in('Vk','Vc','Vr'): R[k]=max(s[k] for x in ch for s in x['s'])
     R['Map']=max((x['Ma'],x['id'],x['Na']) for x in ch); R['Man']=min((x['Ma'],x['id'],x['Na']) for x in ch)
-    s=F.r; D=s.h/math.cos(th); tf=s.tf/math.cos(th); pf=45; Pt=R['knee']['Pt']; a=dict(D=D,h0=D+pf-tf/2,h1=D-1.5*tf-pf)
+    s=F.r; D=s.h/math.cos(th); tf=s.tf/math.cos(th); pf=PF; Pt=R['knee']['Pt']; a=dict(D=D,h0=D+pf-tf/2,h1=D-1.5*tf-pf)
     M=R['Map'][0]+max(R['Map'][2],0)*(D-tf)/2e3; Mn=abs(R['Man'][0])+max(R['Man'][2],0)*(D-tf)/2e3; a['M']=M;a['Mn']=Mn
-    a['phMnp']=2*Pt*(a['h0']+a['h1'])/1e3; a['Y'],a['s']=yl4E(180,100,pf,pf,a['h0'],a['h1']); a['tp']=math.sqrt(1.11*M*1e6/(.9*FY*a['Y']))
-    a['phf']=2*Pt*a['h1']/1e3; a['Yf']=90*a['h1']*(1/pf+1/a['s'])+.02*a['h1']*(pf+a['s']); a['tpf']=math.sqrt(1.11*Mn*1e6/(.9*FY*a['Yf'])); a['Ff']=M*1e3/(D-tf); R['apex']=a
+    a['phMnp']=2*Pt*(a['h0']+a['h1'])/1e3; a['Y'],a['s']=yl4E(BP,GA,pf,pf,a['h0'],a['h1']); a['tp']=math.sqrt(1.11*M*1e6/(.9*FY*a['Y']))
+    a['phf']=2*Pt*a['h1']/1e3; a['Yf']=BP/2*a['h1']*(1/pf+1/a['s'])+2/GA*a['h1']*(pf+a['s']); a['tpf']=math.sqrt(1.11*Mn*1e6/(.9*FY*a['Yf'])); a['Ff']=M*1e3/(D-tf); R['apex']=a
     sv={}; nc,nr=F.nc,F.nr; m2=F.N-1
     for fac in(.44,.6): sv[fac]={k:max(abs(F.solve({'D':1,k:fac})['u'][[nc,m2-nc],0]))*1e3 for k in('W1','W2','W3','W4')}
     sv['Lr']=-F.solve({'LR':1})['u'][nc+nr,1]*1e3; sv['DL']=-F.solve({'D':1,'C':1,'LR':1})['u'][nc+nr,1]*1e3; R['sv']=sv
@@ -96,29 +97,59 @@ def run(c=400,r=360):
     R['peK']=max(abs(s['Mf']) for x in c2 for s in x['s'])
     R['sec']=secondary(R); R['fd']=found(R); return R
 def gcp(a,v1,v2,A2): t=min(1,max(0,math.log10(max(a*10.764,10)/10)/math.log10(A2/10))); return v1+(v2-v1)*t
+def lump(F,co):
+    """Same loads, but delivered to the frame only as purlin / girt reactions (point loads). Self weight stays distributed."""
+    q_,FF=F.comb(co); FF=FF.copy(); nc,nr=F.nc,F.nr; dk=co.get('D',0); st=[0,nc,nc+nr,nc+2*nr,F.N-1]; Q=q_.copy()
+    for m in range(4):
+        a,b=st[m],st[m+1]; pos=[]; t=0; ln=[F.el[e][0] for e in range(a,b)]; tot=sum(ln); nodes=np.r_[0,np.cumsum(ln)]
+        pts=PUR if m in(1,2) else [0]+GIRT+[He]
+        if m in(2,3): pts=[tot-x for x in pts][::-1]
+        G=np.zeros((len(pts),2))
+        for k,e in enumerate(range(a,b)):
+            w=q_[e]-np.array([0,-dk*F.el[e][5]]); Q[e]=q_[e]-w; x=(nodes[k]+nodes[k+1])/2
+            i=max(0,min(len(pts)-2,int(np.searchsorted(pts,x))-1)); z=(x-pts[i])/(pts[i+1]-pts[i]); G[i]+=w*ln[k]*(1-z); G[i+1]+=w*ln[k]*z
+        for x,g in zip(pts,G):
+            i=max(0,min(len(ln)-1,int(np.searchsorted(nodes,x))-1)); z=(x-nodes[i])/ln[i]; FF[a+i]+=g*(1-z); FF[a+i+1]+=g*z
+        if m==1: G1=G
+    P=Frame(F.c.n,F.r.n,HL=F.HL); P.comb=lambda _: (Q,FF); return P,G1
 def secondary(R):
-    o={}; p=Sec(140); sp=1.31; Ae=S*max(sp,S/3); z={i:gcp(Ae,*v,100) for i,v in {1:(-.9,-.8),2:(-1.7,-1.2),3:(-2.6,-2.0),'p':(.5,.3)}.items()}
+    F=R['F']; o={}; p=Sec(120); sp=SPP; Ae=S*max(sp,S/3); z={i:gcp(Ae,*v,100) for i,v in {1:(-.9,-.8),2:(-1.7,-1.2),3:(-2.6,-2.0),'p':(.5,.3)}.items()}
     c,s=math.cos(th),math.sin(th); wd=.20*sp; wc=.10*sp; wl=1.0*sp*c; wu=1.2*(wd+wc)+1.6*wl; wn,wt=wu*c,wu*s
-    Mx,My=wn*S*S/8,wt*S*S/32; phx,phy=.9*FY*p.Zx/1e6,.9*FY*p.Zy/1e6; pu=qh*(abs(z[3])+.18); wup=pu*sp-.9*wd*c; Mup=wup*S*S/8; phu=.9*p.Mn(2500,1.30); Mt=.9*wd*s*S*S/32
-    o['pur']=dict(z=z,Ae=Ae,sp=sp,wd=wd,wc=wc,wl=wl,wu=wu,wn=wn,wt=wt,Mx=Mx,My=My,phx=phx,phy=phy,r1=Mx/phx+My/phy,pu=pu,wup=wup,Mup=Mup,phu=phu,r2=Mup/phu+Mt/phy,dl=5*wl*S**4*1e12/(384*2e5*p.Ix),V=wup*S,sag=wt*S*.625)
-    g=Sec(140); sg=1.7; z4,z5,zp=gcp(Ae,-1.1,-.8,500),gcp(Ae,-1.4,-.8,500),gcp(Ae,1.0,.7,500); pw=qh*(abs(z5)+.18); w=pw*sg; M=w*S*S/8; My=1.2*.2*sg*S*S/32; ph=.9*g.Mn(2500,1.3); phy=.9*FY*g.Zy/1e6
-    o['girt']=dict(z4=z4,z5=z5,zp=zp,sp=sg,p=pw,w=w,M=M,My=My,ph=ph,phy=phy,r=M/ph+My/phy,d=5*.44*w*S**4*1e12/(384*2e5*g.Ix))
-    gp=Sec(270); H=9.; zz=gcp(H*S,-1.1,-.8,500); pg=q(9)*(abs(zz)+.18); w=pg*S; M=w*H*H/8; phm=.9*gp.Mn(3300,1.0); Pu=1.2*(.2*S*H+gp.w*H); Pn=gp.Pn(9000,3300)[0]
+    Mx,My=wn*S*S/8,wt*S*S/32; phx,phy=.9*FY*p.Zx/1e6,.9*FY*p.Zy/1e6; pu=qh*(abs(z[3])+.18); wup=pu*sp-.9*wd*c; p2=qh*(abs(z[2])+.18); w2u=p2*sp-.9*wd*c; Ra=(wup*2*4+w2u*3*1.5)/S; x0=2+(Ra-wup*2)/w2u; Mup=Ra*x0-wup*2*(x0-1)-w2u*(x0-2)**2/2; phu=.9*p.Mn(2500,1.30); Mt=.9*wd*s*S*S/32
+    pp=qh*(z['p']+.18); w3=1.2*(wd+wc)*c+1.6*wl*c+.5*pp*sp; M3=w3*S*S/8
+    sag=(1.2*.3+1.6*c)*s*sl*S*.625
+    o['pur']=dict(z=z,Ae=Ae,sp=sp,wd=wd,wc=wc,wl=wl,wu=wu,wn=wn,wt=wt,Mx=Mx,My=My,phx=phx,phy=phy,r1=Mx/phx+My/phy,pu=pu,wup=wup,p2=p2,w2u=w2u,Ra=Ra,x0=x0,Mup=Mup,phu=phu,Mt=Mt,r2=Mup/phu+Mt/phy,pp=pp,w3=w3,M3=M3,r3=M3/phx+My/phy,
+        dl=5*wl*c*S**4*1e12/(384*2e5*p.Ix),V=Ra+(w2u*S/2),Vu=wn*S/2,phV=p.Vn(),sag=sag,phs=.75*.75*400*113/1e3,Lp=p.Lp,Lr=p.Lr)
+    g=Sec(120); sg=1.7; z4,z5,zp=gcp(Ae,-1.1,-.8,500),gcp(Ae,-1.4,-.8,500),gcp(Ae,1.0,.7,500); pw=qh*(abs(z5)+.18); w=pw*sg; M=w*S*S/8; My=1.2*.2*sg*S*S/32; ph=.9*g.Mn(2500,1.3); phy=.9*FY*g.Zy/1e6
+    o['girt']=dict(z4=z4,z5=z5,zp=zp,sp=sg,p=pw,w=w,M=M,wy=1.2*.2*sg,My=My,ph=ph,phy=phy,r=M/ph+My/phy,d=5*.44*w*S**4*1e12/(384*2e5*g.Ix))
+    gp=Sec(240); H=9.; zz=gcp(H*S,-1.1,-.8,500); pg=q(9)*(abs(zz)+.18); w=pg*S; M=w*H*H/8; phm=.9*gp.Mn(1700,1.0); Pu=1.2*(.2*S*H+gp.w*H); Pn=gp.Pn(9000,1700)[0]
     o['post']=dict(gc=zz,p=pg,w=w,M=M,ph=phm,Pu=Pu,phPn=.9*Pn,r=Pu/(.9*Pn)/2+M/phm,d=5*.44*w*H**4*1e12/(384*2e5*gp.Ix),V=w*H/2)
     q9=q(9); pl=G_*q9*.8+G_*qh*.25; P1,P2,P0=pl*S*8/2,pl*S*9/2,pl*2.5*7/2; Vr=P1+P2/2; Ld=math.hypot(5,5/c); Fd=Vr*Ld/5; Fw=Vr+P0; Lw=math.hypot(5,He); Tw=Fw*Lw/5
-    phT=lambda ag,t:(.9*FY*ag/1e3,.75*FU*(ag-24*t)*.6/1e3); es=Sec(240).Pn(5000,5000); pp=Sec(140).Pn(5000,2500)
-    o['br']=dict(p=pl,q9=q9,P1=P1,P2=P2,P0=P0,Vr=Vr,Ld=Ld,Fd=Fd,Fw=Fw,Lw=Lw,Tw=Tw,w=phT(1230,8),f=phT(940,7),sw=Lw/2*1e3/24.3,sr=Ld/2*1e3/21.2,Eq=CS*13*R['F'].Wt/4,es=(.9*es[0],es[1]),pp=(.9*pp[0],pp[1]),bolt=2*R['knee']['rv'],up=Fw/2*He/S)
-    o['fly']=max(.02*abs(R[k][0]['M'])*1e3/sec.ho for k,sec in(('gr',R['F'].r),('gc',R['F'].c))); return o
+    def ang(b,t,A,rx,T,L_):   # single angle, 2 M16 in one leg, e=40, pitch=60
+        y=.9*FY*A/1e3; Ae_=(A-20*t)*.6; u=.75*FU*Ae_/1e3; gv=100*t; nv=gv-1.5*20*t; nt=(b-35*b/60-10)*t; bs=.75*(min(.6*FU*nv,.6*FY*gv)+FU*nt)/1e3; bl=2*.75*FNV*Ab(16)/1e3; br=2*.75*2.4*16*t*FU/1e3
+        m=min(y,u,bs,bl,br); return dict(b=b,t=t,A=A,y=y,Ae=Ae_,u=u,gv=gv,nv=nv,nt=nt,bs=bs,bl=bl,br=br,m=m,r=T/m,sl=L_/2*1e3/rx,rx=rx)
+    es=Sec(160); Pe=es.Pn(5000,2500); st=Sec(160); Ps=st.Pn(5000,2500); w2=qh*(abs(z[2])+.18)*sp-.9*wd*c; Ms=w2*S*S/8; phs=.9*st.Mn(2500,1.3); a=Vr/(.9*Ps[0]); m_=Ms/phs; rs=a+8/9*m_ if a>=.2 else a/2+m_
+    Nt=(Vr*10-P1*5)/5; vb=Fw*He/S; rb=0
+    for x in R['ch']:
+        if x['id'][-2:] not in('W5','W6'): continue
+        for d_ in x['s']: rb=max(rb,d_['raf']['r']+Nt/(.9*F.r.Pn(2*sl*1e3,2940)[0]))
+        rbc=max(d_['col']['r'] for d_ in x['s'])+vb/(.9*F.c.Pn(7000,3350)[0]); o['rbc']=max(o.get('rbc',0),rbc)
+    o['br']=dict(p=pl,q9=q9,P1=P1,P2=P2,P0=P0,Vr=Vr,Ld=Ld,Fd=Fd,Fw=Fw,Lw=Lw,Tw=Tw,w=ang(60,6,691,18.2,Tw,Lw),f=ang(50,5,480,15.1,Fd,Ld),Eq=CS*13*F.Wt/4,es=(.9*Pe[0],Pe[1],Fw/(.9*Pe[0])),st=dict(P=.9*Ps[0],sl=Ps[1],w=w2,M=Ms,ph=phs,r=rs),up=Fw/2*He/S,Nt=Nt,vb=vb,rraf=rb)
+    o['fly']=max(.02*abs(R[k][0]['M'])*1e3/sec.ho for k,sec in(('gr',F.r),('gc',F.c)))
+    o['lump']={}
+    for i in('3c','4-W4','6-W1'):
+        co=[c_ for a_,_,c_ in COMB if a_==i][0]; P,G=lump(F,co); a_=F.solve(co,red=.8)['M']; b=P.solve(co,red=.8)['M']; n=F.nc; e=F.N-1-n; he=n+int(np.argmin(abs(F.P[n:n+F.nr,0]-2.7))); k=lambda M:(M[n],M[e],M[n+F.nr],M[he],M[F.N-1-he]); o['lump'][i]=(k(a_),k(b),G)
+    o['G']={k:lump(F,{k:1})[1] for k in('D','C','LR','W1','W4','W5')}; return o
 def found(R):
     o={}; fc=25.; B,N_=220,450; o['fp']=R['bmax'][2]*1e3/(B*N_); o['phb']=.65*.85*fc; o['m'],o['n'],o['lam']=(N_-.95*400)/2,(B-.8*180)/2,math.sqrt(400*180)/4; l=max(o['m'],o['n'],o['lam']); o['l']=l; o['t1']=l*math.sqrt(2*o['fp']/(.9*FY))
     T=-R['bmin'][2]; e=(120-8.6)/2; o['T'],o['e']=T,e; tt=lambda T:math.sqrt(4*(T/4*1e3)*e/(.9*FY*2*e)); o['t2']=tt(T); o['Tb']=T+R['sec']['br']['up']; o['t3']=tt(o['Tb'])
-    o['phNs']=.75*400*353/1e3; o['phVs']=.65*.6*400*353*.8/1e3
+    o['phNs']=.75*400*245/1e3; o['phVs']=.65*.6*400*245*.8/1e3
     hef=250/1.5; Nb=10*math.sqrt(fc)*hef**1.5/1e3; psi=.7+.3*190/250; o.update(hef=hef,Nb=Nb,psi=psi,ANo=9*hef**2,AN=350000,phNcb=.70*min(4,350000/(9*hef**2))*psi*Nb)
     o['H']=abs(R['hmax'][1]); o['inter']=max(max(-t[2],0)/4/o['phNs']+abs(t[1])/4/o['phVs'] for t in R['bases']); bu=R['sec']['br']['up']; o['interb']=(o['Tb'])/4/o['phNs']+o['H']/4/o['phVs']
     o['hair']=.75*420*4*78.5/1e3; o['bars']=.9*420*8*201/1e3
     uc=R['uc']; sv=lambda co:[(sum(v*uc[k]['Rl'][0] for k,v in co.items()),sum(v*uc[k]['Rl'][1] for k,v in co.items())),(sum(v*uc[k]['Rr'][0] for k,v in co.items()),sum(v*uc[k]['Rr'][1] for k,v in co.items()))]
     DC={'D':1,'C':1}; A1=[('D+Lr',{**DC,'LR':1})]+[(f'D+0.6{k}',{**DC,k:.6}) for k in WP]+[(f'D+0.75Lr+0.45{k}',{**DC,'LR':.75,k:.45}) for k in WP]; A2=[(f'0.6D+0.6{k}',{'D':.6,k:.6}) for k in WP]
-    for tag,LL,BB,ex in(('F1',2.4,1.6,0),('F2',2.6,2.0,.6*bu)):
+    for tag,LL,BB,ex in(('F1',2.4,1.5,0),('F2',2.4,1.8,.6*bu)):
         w=LL*BB*.4*24+.7*.5*.85*24+(LL*BB-.35)*.8*18; best=dict(q=0); up=dict(fs=99)
         for nm,co in A1:
             for H,V_ in sv(co):
@@ -133,13 +164,7 @@ def found(R):
 if __name__=='__main__':
     R=run(); ff=lambda d:{a:(round(float(b),3) if not isinstance(b,(dict,tuple,str)) else b) for a,b in d.items()}
     for k in('gc','gr','gh'): print(k,ff(R[k][0]),R[k][1:])
-    for c in R['ch']: print(c['id'],*[[round(s[k]['r'],2) for s in c['s']] for k in('col','raf','hau')])
-    print('closing',R['kc'][0],R['kc'][1],R['kc'][2]['Nk'],'opening',R['ko'][0],R['ko'][1],R['ko'][2]['Nk'],'V',R['Vk'],R['Vc'],R['Vr'])
-    for k in('knee','kneeo','apex','kl'): print(k,ff(R[k]))
-    print(R['sv'],R['B2'],'PE',R['pe'],R['peN'],R['peK'],R['Map'],R['Man'],R['bmax'],R['bmin'],R['hmax'],R['buh'])
+    for c in R['ch']: print(c['id'],*[[round(float(s[k]['r']),2) for s in c['s']] for k in('col','raf','hau')])
+    for k in('knee','kneeo','apex','sv','B2','pe','peN','peK','Map','Man','bmax','bmin','hmax','Vk','Vc','Vr'): print(k,R[k])
     for d in('sec','fd'):
-        for k,v in R[d].items(): print(d,k,ff(v) if isinstance(v,dict) else v)
-    for k,(a,b) in R['vf'].items(): print(k,[round(float(x),3) for x in a[:4]],[round(float(x),3) for x in b],'knees/apex',[round(float(x),2) for x in a[4:]])
-    F=R['F']
-    for k in WP:
-        q_,_=F.comb({k:1}); u=R['uc'][k]; print(k,'eq',[round(sum(q_[e][i]*F.el[e][0] for e in range(F.N-1))+u['Rl'][i]+u['Rr'][i],6) for i in(0,1)])
+        for k,v in R[d].items(): print(d,k,v)
