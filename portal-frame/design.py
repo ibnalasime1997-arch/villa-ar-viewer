@@ -97,6 +97,9 @@ def run(c=400,r=300):
     c2=checks(F); WP.update(old); R['pe']={k:(gov(c2,k)[0]['r'],gov(c2,k)[1]) for k in('col','raf','hau')}; R['peN']=min(s['base'][1] for x in c2 for s in x['s'])
     R['peK']=max(abs(s['Mf']) for x in c2 for s in x['s'])
     R['sec']=secondary(R); R['fd']=found(R); return R
+# ASCE 7-16 Fig. 30.3-2B, gable 7 < theta <= 20: (GCp1, A1 ft2, GCp2, A2 ft2). 1 = zones 1 and 2e; 2 = 2n, 2r, 3e; 3 = 3r
+ROOF={1:(-2.0,20,-.5,100),2:(-3.0,10,-1.0,250),3:(-3.6,10,-1.8,100),'p':(.7,2,.3,100)}
+def glog(a,v1,A1,v2,A2): t=min(1,max(0,math.log(a*10.764/A1)/math.log(A2/A1))); return v1+(v2-v1)*t
 def gcp(a,v1,v2,A2): t=min(1,max(0,math.log10(max(a*10.764,10)/10)/math.log10(A2/10))); return v1+(v2-v1)*t
 def lump(F,co):
     """Same loads, but delivered to the frame only as purlin / girt reactions (point loads). Self weight stays distributed."""
@@ -114,10 +117,10 @@ def lump(F,co):
         if m==1: G1=G
     P=Frame(F.c.n,F.r.n,HL=F.HL); P.comb=lambda _: (Q,FF); return P,G1
 def secondary(R):
-    F=R['F']; o={}; p=RHS(*PT); ps=RHS(160,80,3); sp=SPP; Ae=S*max(sp,S/3); z={i:gcp(Ae,*v,100) for i,v in {1:(-.9,-.8),2:(-1.7,-1.2),3:(-2.6,-2.0),'p':(.5,.3)}.items()}
+    F=R['F']; o={}; p=RHS(*PT); ps=RHS(160,80,3); sp=SPP; Ae=S*max(sp,S/3); z={i:glog(Ae,*v) for i,v in ROOF.items()}
     c,s=math.cos(th),math.sin(th); wd=.20*sp; wc=.10*sp; wl=1.0*sp*c; wu=1.2*(wd+wc)+1.6*wl; wn,wt=wu*c,wu*s
     Mx,My=wn*S*S/8,wt*S*S/32; pu=qh*(abs(z[3])+.18); wup=pu*sp-.9*wd*c; p2=qh*(abs(z[2])+.18); w2u=p2*sp-.9*wd*c; Ra=(wup*2*4+w2u*3*1.5)/S; x0=2+(Ra-wup*2)/w2u; Mup=Ra*x0-wup*2*(x0-1)-w2u*(x0-2)**2/2; Mt=.9*wd*s*S*S/32
-    phu=p.ltb(2500,1.14); pp=qh*(z['p']+.18); w3=1.2*(wd+wc)*c+1.6*wl*c+.5*pp*sp; M3=w3*S*S/8
+    phu=p.ltb(2500,1.14); pp=max(.77,qh*(z['p']+.18)); w3=1.2*(wd+wc)*c+1.6*wl*c+.5*pp*sp; M3=w3*S*S/8
     o['pur']=dict(z=z,Ae=Ae,sp=sp,wd=wd,wc=wc,wl=wl,wu=wu,wn=wn,wt=wt,Mx=Mx,My=My,phx=p.phx,phy=p.phy,r1=Mx/p.phx+My/p.phy,pu=pu,wup=wup,p2=p2,w2u=w2u,Ra=Ra,x0=x0,Mup=Mup,phu=phu,Mt=Mt,r2=Mup/phu+Mt/p.phy,pp=pp,w3=w3,M3=M3,r3=M3/p.phx+My/p.phy,
         Ts=(1.2*.3+1.6*c)*s*sl*S*5/8,phTs=.75*.75*400*Ab(12)/1e3,dl=5*wl*c*S**4*1e12/(384*2e5*p.Ix),V=Ra+w2u*S/2,phV=p.phV,s=p,Mc=wt*S*.08,phc=.9*FY*100*64/4/1e6,bb=2*.75*2.4*12*p.td*FU/1e3,bv=.75*FNV*Ab(12)/1e3)
     g=RHS(150,75,3); sg=1.7; z4,z5,zp=gcp(Ae,-1.1,-.8,500),gcp(Ae,-1.4,-.8,500),gcp(Ae,1.0,.7,500); pw=qh*(abs(z5)+.18); w=pw*sg; M=w*S*S/8; My=1.2*.2*sg*S*S/8; ph=g.ltb(5000,1.14)
@@ -130,14 +133,14 @@ def secondary(R):
         m=min(y,u,bs,bl,br); return dict(b=b,t=t,A=A,y=y,Ae=Ae_,u=u,gv=gv,nv=nv,nt=nt,bs=bs,bl=bl,br=br,m=m,r=T/m,sl=L_/2*1e3/rx,rx=rx)
     lam=5000/ps.ry; Fe=math.pi**2*2e5/lam**2; Fcr=.658**(FY/Fe)*FY if FY/Fe<=2.25 else .877*Fe; Pt=.9*Fcr*ps.A/1e3
     we=p2*.5-.9*.2*.5*c; Me=we*S*S/8; phs=ps.ltb(5000,1.14); a=Vr/Pt; rs=a+8/9*Me/phs if a>=.2 else a/2+Me/phs
-    lr=5000/p.ry; Pr=.9*.877*math.pi**2*2e5/lr**2*p.A/1e3; a=P2/2/Pr; rr=a+8/9*Me/p.phx if a>=.2 else a/2+Me/p.phx   # ridge: two tubes share P2
+    lr=5000/p.ry; Pr=.9*.877*math.pi**2*2e5/lr**2*p.A/1e3; a=P2/2/Pr; Mr=(abs(WP['W5'][1])*sp-.9*wd*c)*S*S/8; rr=a+8/9*Mr/p.phx if a>=.2 else a/2+Mr/p.phx   # ridge: two tubes share P2
     wh=pw*.2; Mh=wh*S*S/8; ae=Fw/Pt; re_=ae+8/9*Mh/ps.phy if ae>=.2 else ae/2+Mh/ps.phy
     Nt=(Vr*10-P1*5)/5; vb=Fw*He/S; rb=0
     for x in R['ch']:
         if x['id'][-2:] not in('W5','W6'): continue
         for d_ in x['s']: rb=max(rb,d_['raf']['r']+Nt/(.9*F.r.Pn(2*sl*1e3,3000)[0]))
         rbc=max(d_['col']['r'] for d_ in x['s'])+vb/(.9*F.c.Pn(7000,3350)[0]); o['rbc']=max(o.get('rbc',0),rbc)
-    o['br']=dict(p=pl,q9=q9,P1=P1,P2=P2,P0=P0,Vr=Vr,Ld=Ld,Fd=Fd,Fw=Fw,Lw=Lw,Tw=Tw,w=ang(60,6,691,18.2,Tw,Lw),f=ang(50,5,480,15.1,Fd,Ld),Eq=CS*13*F.Wt/4,es=dict(P=Pt,sl=lam,M=Mh,ph=ps.phy,r=re_),st=dict(P=Pt,sl=lam,Fcr=Fcr,w=we,M=Me,ph=phs,r=rs,s=ps),rd=dict(sl=lr,P=Pr,r=rr),up=Fw/2*He/S,Nt=Nt,vb=vb,rraf=rb)
+    o['br']=dict(p=pl,q9=q9,P1=P1,P2=P2,P0=P0,Vr=Vr,Ld=Ld,Fd=Fd,Fw=Fw,Lw=Lw,Tw=Tw,w=ang(60,6,691,18.2,Tw,Lw),f=ang(50,5,480,15.1,Fd,Ld),Eq=CS*13*F.Wt/4,es=dict(P=Pt,sl=lam,M=Mh,ph=ps.phy,r=re_),st=dict(P=Pt,sl=lam,Fcr=Fcr,w=we,M=Me,ph=phs,r=rs,s=ps),rd=dict(sl=lr,P=Pr,r=rr,M=Mr),up=Fw/2*He/S,Nt=Nt,vb=vb,rraf=rb)
     o['fly']=max(.02*abs(R[k][0]['M'])*1e3/sec.ho for k,sec in(('gr',F.r),('gc',F.c)))
     o['lump']={}
     for i in('3c','4-W4','6-W1'):

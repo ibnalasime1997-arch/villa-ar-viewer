@@ -44,7 +44,8 @@ class Sec:
 # ---------------- geometry & basic loads
 L,He,Hr,S=20.,7.,9.,5.; f=Hr-He; th=math.atan(f/(L/2)); sl=math.hypot(L/2,f)
 V=56.; h=(He+Hr)/2; Kz=lambda z:2.01*(max(z,4.6)/274.32)**(2/9.5); Kd=.85; G_=.85
-q=lambda z:.613*Kz(z)*Kd*V*V/1e3
+ELEV=600.; KE=math.exp(-.000119*ELEV)          # ASCE 7-16 Table 26.9-1, Riyadh ground elevation
+q=lambda z:.613*Kz(z)*Kd*KE*V*V/1e3
 qh=q(h); qe=q(He)
 def interp():
     fh=(h/L-.25)/.25; ft=(math.degrees(th)-10)/5; ip=lambda a,b,t:a+(b-a)*t

@@ -120,7 +120,7 @@ def s03():
     s.ln(W(-500,0),W(5500,0),'m'); s.dim(W(0,0),W(5000,0),-9,'5000'); s.dim(W(5090,0),W(5090,7000),-7,'7000'); s.ci(W(2500,3550),1.3,'fb')
     s.lead(W(1300,1905),(305,92),'L60×60×6 each way'); s.lead(W(2500,3550),(328,126),'1 M16 at crossing'); s.lead(W(2500,7000),(330,22),'eave strut RHS 160×80×3'); s.lead(W(200,330),(318,140),'gusset PL 10, S-08')
     s.bub((W(0,0)[0],172),'1'); s.bub((W(5000,0)[0],172),'2'); s.view((342,184),'Wall bracing bay','1:60')
-    s.tx((14,205),'Gable post connections','vt','start'); s.table(14,210,[34,92,92],[['Item','Base','Top'],['Plate','PL 280×160×12, 2 M20 anchors on footing F3','PL 10 welded to rafter bottom flange'],['Bolts','shear 35 kN total, 18 kN per anchor','2 M16 8.8 in vertical slots 18×50'],['Purpose','pinned, slab tie carries the shear','passes wind thrust only, never roof load']])
+    s.tx((14,205),'Gable post connections','vt','start'); s.table(14,210,[34,92,92],[['Item','Base','Top'],['Plate','PL 280×160×12, 2 M20 anchors on footing F3','PL 10 welded to rafter bottom flange'],['Bolts','shear 33 kN total, 17 kN per anchor','2 M16 8.8 in vertical slots 18×50'],['Purpose','pinned, slab tie carries the shear','passes wind thrust only, never roof load']])
     s.notes(246,207,['The first and last bays carry all longitudinal wind.','Keep gates out of the braced bays, or move both roof and','wall bracing together to another bay.','Extra gable girt at +8.200 closes the top panel.'])
     return s.svg()
 def s04(D,Hd):
@@ -142,7 +142,7 @@ def s04(D,Hd):
     for y in B:
         for x in(40,130): s.ci(W(x,y),2.2,'fb')
     ys=[-80]+B+[D+80]; s.chain([W(170,y) for y in ys],8,[f'{b-a:.0f}' for a,b in zip(ys,ys[1:])]); s.chain([W(x,-80) for x in(0,40,130,170)],6,['40','90','40']); s.view((335,238),'End plate front','1:5')
-    s.table(170,212,[52,34,20],[['Check (combo 3c)','Value','Ratio'],['Moment at face','268 kN·m',''],['Bolt tension','336 kN·m','0.80'],['End plate','16.7 of 18 mm','0.86'],['Column flange','13.2 of 13.5','0.95'],['Panel zone','467 / 511 kN','0.91'],['Stiffeners','326 / 408 kN','0.80']])
+    s.table(170,212,[52,34,20],[['Check (combo 3c)','Value','Ratio'],['Moment at face','264 kN·m',''],['Bolt tension','336 kN·m','0.79'],['End plate','16.6 of 18 mm','0.85'],['Column flange','13.1 of 13.5','0.94'],['Panel zone','460 / 511 kN','0.90'],['Stiffeners','319 / 408 kN','0.78']])
     s.notes(290,250,['Same detail mirrored on axis E. The bolt group is symmetric','because wind uplift reverses the moment.','Do not omit the stiffeners: without them the flange fails.']); return s.svg()
 def s05(D):
     s=Sheet('S-05','Detail 2: apex connection','تفصيلة القمة'); V0=vw(150,80,4); V=lambda x,y:V0(x,-y); e=430
@@ -159,7 +159,7 @@ def s05(D):
     for y in B:
         for x in(40,130): s.ci(W(x,y),2.75,'fb')
     ys=[-10]+B+[D+80]; s.chain([W(170,y) for y in ys],8,[f'{b-a:.0f}' for a,b in zip(ys,ys[1:])]); s.chain([W(x,-10) for x in(0,40,130,170)],6,['40','90','40']); s.view((340,218),'End plate front','1:4')
-    s.notes(20,240,['The plate extends below the rafter because gravity load puts the bottom in tension (86 kN·m, ratio 0.50).','Wind uplift reverses it to 39 kN·m; the top bolt row alone carries that (ratio 0.54).','Plates stay 16 mm: they also balance the kink of the rafter flanges at the ridge.']); return s.svg()
+    s.notes(20,240,['The plate extends below the rafter because gravity load puts the bottom in tension (86 kN·m, ratio 0.50).','Wind uplift reverses it to 35 kN·m; the top bolt row alone carries that (ratio 0.49).','Plates stay 16 mm: they also balance the kink of the rafter flanges at the ridge.']); return s.svg()
 def s06():
     s=Sheet('S-06','Detail 3: column base and footing','قاعدة العمود والقاعدة الخرسانية'); V=vw(30,90,8)
     s.rect(V,0,-560,700,530,'cn'); s.rect(V,125,-30,450,30,'gr'); s.rect(V,125,0,450,16,'pl'); s.rect(V,150,16,400,330); [s.ln(V(a,16),V(a,346),'h') for a in(163.5,536.5)]
@@ -202,7 +202,7 @@ def s07():
     for q in((-39,-112),(-297,130)): s.ci(V(*q),1.4,'fb')
     s.dim(V(-560,150),V(-560,270),4,'120'); s.dim(V(75,-150),V(75,150),-6,'300'); s.lead(V(-170,10),(62,212),'fly brace L50×50×5 at 45°',a='end'); s.lead(V(-300,120),(58,190),'PL 8 welded under tube, 1 M16',a='end'); s.lead(V(-39,-112),(84,228),'PL 8 on bottom flange, 1 M16',a='end'); s.lead(V(60,-145),(150,226),'inner flange, held against buckling'); s.lead(V(300,210),(182,140),'purlin RHS 120×60×3')
     s.view((124,248),'Detail 6: fly brace, section across rafter','1:6')
-    s.notes(240,140,['The fly brace runs along the building, not in the frame plane.','It stops the inner flange moving sideways when that flange is','in compression. Design force 2% of flange force = 14 kN.','Rafter positions along slope: 1.1, 2.1, 3.1, 6.1, 9.1 m and ridge.','Column positions: 3.35 and 6.60 m.','Never drill the 3 mm tube wall for the brace: weld PL 8 instead.','','Sag rods stay continuous from eave to ridge on both slopes.','Tie the two ridge purlins together at every sag-rod line.','','Wall girts RHS 150×75×3 use the same cleat with 2 M12.']); return s.svg()
+    s.notes(240,140,['The fly brace runs along the building, not in the frame plane.','It stops the inner flange moving sideways when that flange is','in compression. Design force 2% of flange force = 13 kN.','Rafter positions along slope: 1.1, 2.1, 3.1, 6.1, 9.1 m and ridge.','Column positions: 3.35 and 6.60 m.','Never drill the 3 mm tube wall for the brace: weld PL 8 instead.','','Sag rods stay continuous from eave to ridge on both slopes.','Tie the two ridge purlins together at every sag-rod line.','','Wall girts RHS 150×75×3 use the same cleat with 2 M12.']); return s.svg()
 def s08():
     s=Sheet('S-08','Details 7 and 8: bracing connections','تفاصيل وصلات التربيط')
     def end(V,b,t,ang,L,names):
@@ -222,7 +222,7 @@ def s08():
     P=end(V,50,5,b,420,(140,142.8)); V2=lambda x,y:V(x,-y); P2=end(V2,50,5,b,420,(140,142.8))
     s.lead(V(-40,300),(262,42),'rafter IPE 300, axis 1 or 2',a='end'); s.lead(V(380,0),(372,137),'strut 160×80×3'); s.lead(V(300,240),(372,92),'gusset PL 10'); s.lead(P(100,0),(372,80),'2 M16 8.8'); s.lead(P(360,0),(389,56),'L50×50×5')
     s.view((300,222),'Detail 8: roof brace node, plan at strut','1:5')
-    s.table(196,232,[42,30,42,30,30],[['Brace','Tension','Weakest check','Strength','Ratio'],['Wall L60×60×6','97.7 kN','block shear','103 kN','0.95'],['Roof L50×50×5','63.4 kN','net rupture','73.5 kN','0.86']])
+    s.table(196,232,[42,30,42,30,30],[['Brace','Tension','Weakest check','Strength','Ratio'],['Wall L60×60×6','90.9 kN','block shear','103 kN','0.88'],['Roof L50×50×5','59.0 kN','net rupture','73.5 kN','0.80']])
     s.notes(14,244,['Work points: brace axes meet the member axes. Tension-only X: one diagonal works at a time.','Tighten bracing before releasing the crane from the first two frames.','Bolt spacing 60, end distance 40, edge distance along the gauge line of the angle.']); return s.svg()
 def s09():
     s=Sheet('S-09','Foundation plan and member schedule','مخطط القواعد وجدول العناصر'); V=vw(62,142,200)
